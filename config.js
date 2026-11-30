@@ -2197,6 +2197,13 @@ async function _invCarregarPesoBruto() {
   _INV.catalogo = null;
   _INV.pesoBrutoDesde = null;
 
+  // Linhas da planilha com fator (migration 103): charcutaria da casa e,
+  // fora da Comissaria, as linhas onde se conta o porcionado. O banco decide
+  // quais sao; erro aqui so tira a previa, a exportacao converte igual.
+  const { data: fl } = await sb.rpc('inventario_fatores_linha',
+    { p_inventario: _INV.inventarioId });
+  _INV.fatorLinha = new Map((fl || []).map(x => [x.linha_id, parseFloat(x.fator)]));
+
   const { data: desde, error } = await sb.rpc('inventario_peso_bruto_desde');
   // Sem a migration 96 a funcao nao existe, e sem a chave preenchida a
   // conversao esta desligada: a contagem segue sem a previa, que e
@@ -2222,11 +2229,16 @@ const _invFmt = n => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 
 
 // A conta inteira embaixo do nome, e nao so o resultado: quem conta precisa
 // poder conferir sem refazer na calculadora. Devolve '' para linha que nao
-// converte, que e a imensa maioria — as 764 linhas da planilha do
-// financeiro nao tem item ligado, entao nao tem fator.
+// converte, que e a imensa maioria. Item nosso tira o fator do catalogo;
+// linha da planilha, de _INV.fatorLinha.
 function _invTextoBruto(l, valor) {
-  if (!l || !l.item_id || !_INV.catalogo) return '';
-  const f = fatorPesoBruto(l.item_id, _INV.catalogo);
+  if (!l) return '';
+  let f = null;
+  if (l.item_id) {
+    if (_INV.catalogo) f = fatorPesoBruto(l.item_id, _INV.catalogo);
+  } else if (l.linha_id && _INV.fatorLinha && _INV.fatorLinha.get(l.linha_id)) {
+    f = { fator: _INV.fatorLinha.get(l.linha_id) };
+  }
   if (!f) return '';
   const un = l.uom || 'kg';
   const fat = f.fator.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
