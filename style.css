@@ -2119,6 +2119,26 @@ body[data-processo] #execCartBtn:disabled { background: var(--muted2); color: va
 .sg-fora-rot { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--error); margin-bottom: 4px; }
 .sg-salvar { position: sticky; bottom: 0; padding: 12px 0; background: var(--dark); margin-top: 10px; }
 
+/* Lançamento retroativo (migration 105). Um selo por motivo: degelo tem
+   cor própria para não ser lido como atraso nos relatórios. */
+.sg-selo {
+  display: inline-block; font-size: 10px; letter-spacing: .5px; padding: 1px 6px; vertical-align: 1px;
+  border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+}
+.sg-selo-papel      { color: var(--gold);   border-color: rgba(184,150,62,.5); }
+.sg-selo-emergencia { color: var(--orange); border-color: rgba(224,140,62,.5); }
+.sg-selo-degelo     { color: var(--blue);   border-color: rgba(37,99,168,.5); background: rgba(37,99,168,.08); }
+.sg-retro-abrir { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.sg-retro { border: 1px solid rgba(184,150,62,.5); background: var(--panel); padding: 12px 14px; margin-bottom: 14px; }
+.sg-retro-tit { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px;
+  font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); }
+.sg-retro-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; align-items: end; }
+.sg-retro-campos .form-group { margin-bottom: 6px; }
+.sg-retro-obs { grid-column: span 2; }
+.sg-retro-fixo { grid-column: 1 / -1; font-size: 14px; margin-bottom: 6px; }
+.sg-ja { font-size: 18px; color: var(--muted); padding: 0 6px; white-space: nowrap; }
+@media (max-width: 480px) { .sg-retro-obs { grid-column: 1 / -1; } }
+
 .sg-ocorr { border: 1px solid rgba(224,82,82,.5); background: rgba(224,82,82,.07); padding: 12px 14px; margin-bottom: 10px; }
 .sg-ocorr-topo { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .sg-ocorr-loc { font-size: 15px; }

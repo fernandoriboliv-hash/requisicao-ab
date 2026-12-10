@@ -6256,6 +6256,9 @@ async function _fqCopiarOrfaos() {
 const _SG = {
   areas: [], equip: [], ultimas: {}, hoje: [], pdvs: [],
   areaSel: null, salvando: false,
+  // Lançamento retroativo (migration 105): { data, turno, hora, motivo, obs }
+  // e as leituras já gravadas naquele dia. null = aferição na hora.
+  retro: null, dia: [],
   insp: { linhas: [], pdvId: null },
   rel: { areaId: null, mes: null },
   eqAreaId: null, eqConferir: false,
@@ -6287,6 +6290,14 @@ const _sgFaixa = (min, max) => min != null && max != null ? `${_sgNum1(min)} a $
 const _sgFora = (t, e) => (e.faixa_min != null && t < Number(e.faixa_min)) || (e.faixa_max != null && t > Number(e.faixa_max));
 const _sgQuando = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const _sgHora = d => d ? new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+// Lançamento fora da hora (migration 105). Cada motivo tem selo próprio:
+// degelo não é falha de rotina e não pode parecer atraso nos relatórios.
+const _SG_MOTIVO = { papel: 'Papel', emergencia: 'Emergência', degelo: 'Degelo' };
+const _sgRetroativa = l => !!l && !!l.tipo_lancamento && l.tipo_lancamento !== 'na_hora';
+const _sgSelo = l => _sgRetroativa(l)
+  ? `<span class="sg-selo sg-selo-${l.tipo_lancamento}" title="Lançado em ${_sgQuando(l.registrada_em)}">${_SG_MOTIVO[l.tipo_lancamento] || l.tipo_lancamento}</span>` : '';
+const _sgDiaISO = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const _sgDiaBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
 const _sgInicioHoje = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 const _sgTurnoAgora = () => new Date().getHours() < 14 ? 'manha' : 'tarde';
 const _SG_TURNO = { manha: 'Manhã', tarde: 'Tarde' };
@@ -6310,24 +6321,33 @@ async function _sgCarregarUltimas() {
   const { data } = await sb.from('temperatura_atual').select('*');
   _SG.ultimas = Object.fromEntries((data || []).map(l => [l.equipamento_id, l]));
 }
-async function _sgCarregarHoje() {
+// As leituras MEDIDAS num dia (aferida_em), não as lançadas nele.
+async function _sgCarregarDia(iso) {
+  const ini = new Date(iso + 'T00:00:00'), fim = new Date(ini); fim.setDate(fim.getDate() + 1);
   const { data } = await sb.from('leituras_temperatura')
-    .select('id, equipamento_id, turno, registrada_em, usuario_id, fora_faixa').gte('registrada_em', _sgInicioHoje());
-  _SG.hoje = data || [];
+    .select('id, equipamento_id, temperatura, turno, aferida_em, registrada_em, tipo_lancamento, observacao, usuario_id, fora_faixa')
+    .gte('aferida_em', ini.toISOString()).lt('aferida_em', fim.toISOString()).order('aferida_em');
+  return data || [];
 }
-// Quantos equipamentos da área já foram aferidos no turno, hoje.
-function _sgStatusTurno(areaId, turno) {
+async function _sgCarregarHoje() { _SG.hoje = await _sgCarregarDia(_sgDiaISO()); }
+// Quantos equipamentos da área já foram aferidos no turno (hoje, ou no dia
+// escolhido para o lançamento retroativo).
+function _sgStatusTurno(areaId, turno, leituras = _SG.hoje) {
   const eqs = _SG.equip.filter(e => e.area_id === areaId && e.ativo).map(e => e.id);
-  const lidas = _SG.hoje.filter(l => l.turno === turno && eqs.includes(l.equipamento_id));
+  const lidas = leituras.filter(l => l.turno === turno && eqs.includes(l.equipamento_id));
   const feitos = new Set(lidas.map(l => l.equipamento_id)).size;
-  const ultima = lidas.sort((a, b) => String(b.registrada_em).localeCompare(String(a.registrada_em)))[0];
+  const ultima = lidas.sort((a, b) => String(b.aferida_em).localeCompare(String(a.aferida_em)))[0];
   return { total: eqs.length, feitos, ultima, fora: lidas.some(l => l.fora_faixa) };
 }
+// A leitura que vale para o equipamento naquele turno: a última medida.
+const _sgLeituraDoTurno = (eqId, turno, leituras) => leituras
+  .filter(l => l.equipamento_id === eqId && l.turno === turno)
+  .sort((a, b) => String(b.aferida_em).localeCompare(String(a.aferida_em)))[0];
 function _sgStatusHtml(s) {
   if (!s.total) return '<span class="text-muted">—</span>';
   if (!s.feitos) return '<span class="sg-pend">pendente</span>';
   const cls = s.fora ? 'sg-ruim' : s.feitos < s.total ? 'sg-parcial' : 'sg-ok';
-  return `<span class="${cls}">${s.feitos < s.total ? s.feitos + '/' + s.total : '✓'} ${_sgHora(s.ultima.registrada_em)}</span>`;
+  return `<span class="${cls}">${s.feitos < s.total ? s.feitos + '/' + s.total : '✓'} ${_sgHora(s.ultima.aferida_em)}</span>`;
 }
 
 // ---------------------------------------------------------------------
@@ -6340,19 +6360,67 @@ async function montarAfericao(seletor) {
   raiz.innerHTML = '<div class="loading-text">Carregando equipamentos...</div>';
   if (!await _sgCarregarBase()) { raiz.innerHTML = '<div class="empty-text">Não consegui carregar as áreas.</div>'; return; }
   await Promise.all([_sgCarregarUltimas(), _sgCarregarHoje(), carregarAutores(sb)]);
+  if (_SG.retro && _SG.retro.data) _SG.dia = await _sgCarregarDia(_SG.retro.data);
   _sgRenderAfericao();
+}
+
+// ---- Lançamento retroativo (migration 105) — só a nutricionista ----------
+// Papel (dias medidos fora do sistema), emergência e degelo (o turno que a
+// câmara não deixou medir, preenchido no mesmo dia). O banco confere o perfil.
+function _sgRetroAbrir() {
+  _SG.retro = { data: _sgDiaISO(), turno: 'manha', hora: '', motivo: '', obs: '' };
+  _sgRetroCampo('data', _SG.retro.data);
+}
+function _sgRetroFechar() { _SG.retro = null; _SG.dia = []; _SG.areaSel = null; _sgRenderAfericao(); }
+async function _sgRetroCampo(campo, valor) {
+  if (!_SG.retro) return;
+  _SG.retro[campo] = valor;
+  if (campo === 'data') _SG.dia = valor ? await _sgCarregarDia(valor) : [];
+  if (campo === 'data' || campo === 'turno') _sgRenderAfericao();
+}
+const _sgOpcoes = (pares, sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '')
+  + pares.map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${t}</option>`).join('');
+
+function _sgHtmlRetro(naArea) {
+  if (!_sgChefe()) return '';
+  const r = _SG.retro;
+  if (!r) return naArea ? '' : `<div class="sg-retro-abrir">
+      <button class="btn btn-outline btn-sm" onclick="_sgRetroAbrir()">Lançar outro dia ou turno</button></div>`;
+  // Na área, data e turno ficam fixos (mudam a lista); hora e observação
+  // podem variar de uma área para outra.
+  const fixo = naArea
+    ? `<div class="sg-retro-fixo">${_sgDiaBR(r.data)} · ${_SG_TURNO[r.turno]} · <span class="sg-selo sg-selo-${r.motivo}">${_SG_MOTIVO[r.motivo] || 'sem motivo'}</span></div>`
+    : `<div class="form-group"><label>Data</label>
+         <input class="input" type="date" max="${_sgDiaISO()}" value="${r.data || ''}" onchange="_sgRetroCampo('data', this.value)"></div>
+       <div class="form-group"><label>Turno</label>
+         <select class="select" onchange="_sgRetroCampo('turno', this.value)">${_sgOpcoes([['manha', 'Manhã'], ['tarde', 'Tarde']], r.turno)}</select></div>
+       <div class="form-group"><label>Motivo</label>
+         <select class="select" onchange="_SG.retro.motivo = this.value">${_sgOpcoes(Object.entries(_SG_MOTIVO), r.motivo, 'Escolha')}</select></div>`;
+  return `<div class="sg-retro">
+    <div class="sg-retro-tit"><span>Lançamento retroativo</span>
+      <button class="btn btn-secondary btn-sm" onclick="_sgRetroFechar()">Voltar ao turno atual</button></div>
+    <div class="sg-retro-campos">${fixo}
+      <div class="form-group"><label>Hora da medição</label>
+        <input class="input" type="time" value="${r.hora || ''}" onchange="_SG.retro.hora = this.value"></div>
+      <div class="form-group sg-retro-obs"><label>Observação</label>
+        <input class="input" maxlength="200" placeholder="opcional" value="${escapeHtml(r.obs || '')}" oninput="_SG.retro.obs = this.value"></div>
+    </div>
+  </div>`;
 }
 
 function _sgRenderAfericao() {
   const raiz = _SG.raizAfericao;
-  const turno = _sgTurnoAgora();
+  const r = _SG.retro;
+  const turno = r ? r.turno : _sgTurnoAgora();
+  const leituras = r ? _SG.dia : _SG.hoje;
   const area = _SG.areaSel && _sgArea(_SG.areaSel);
   if (!area) {
     const ativas = _SG.areas.filter(a => a.ativa);
     raiz.innerHTML = `
-      <div class="sg-turno">Turno da ${_SG_TURNO[turno].toLowerCase()} · ${new Date().toLocaleDateString('pt-BR')}</div>
+      ${_sgHtmlRetro(false)}
+      <div class="sg-turno">Turno da ${_SG_TURNO[turno].toLowerCase()} · ${r ? _sgDiaBR(r.data) : new Date().toLocaleDateString('pt-BR')}</div>
       <div class="sg-areas">${ativas.map(a => {
-        const s = _sgStatusTurno(a.id, turno);
+        const s = _sgStatusTurno(a.id, turno, leituras);
         return `<button class="sg-area-btn${s.feitos && s.feitos === s.total ? ' feita' : ''}" onclick="_sgEscolherArea('${a.id}')">
           <span class="sg-area-nome">${escapeHtml(a.nome)}</span>
           <span class="sg-area-sub">${escapeHtml(a.pdvs?.nome || 'sem cozinha')} · ${s.total} equip.</span>
@@ -6365,21 +6433,29 @@ function _sgRenderAfericao() {
     <div class="sg-topo">
       <button class="btn btn-secondary btn-sm" onclick="_sgEscolherArea(null)">← Áreas</button>
       <div><div class="sg-area-titulo">${escapeHtml(area.nome)}</div>
-        <div class="text-muted" style="font-size:12px">${escapeHtml(area.pdvs?.nome || 'sem cozinha')} · turno da ${_SG_TURNO[turno].toLowerCase()}</div></div>
+        <div class="text-muted" style="font-size:12px">${escapeHtml(area.pdvs?.nome || 'sem cozinha')} · turno da ${_SG_TURNO[turno].toLowerCase()}${r ? ' · ' + _sgDiaBR(r.data) : ''}</div></div>
     </div>
+    ${_sgHtmlRetro(true)}
     <div class="sg-eqs">${eqs.map(e => {
       const u = _SG.ultimas[e.id];
-      const neg = e.tipo === 'congelado';
+      // No retroativo, o que já existe naquele dia e turno: a feita na hora
+      // não se mexe; a retroativa abre preenchida para corrigir.
+      const ja = r ? _sgLeituraDoTurno(e.id, turno, leituras) : null;
+      const neg = ja ? Number(ja.temperatura) < 0 : e.tipo === 'congelado';
+      const sub = ja ? ` · ${_sgRetroativa(ja) ? 'lançada' : 'aferida na hora'} às ${_sgHora(ja.aferida_em)} ${_sgSelo(ja)}`
+        : u ? ` · última ${_sgFmtT(u.temperatura)} às ${_sgQuando(u.aferida_em)}` : '';
+      const entrada = ja && !_sgRetroativa(ja)
+        ? `<div class="sg-ja">${_sgFmtT(ja.temperatura)}</div>`
+        : `<button class="sg-sinal" data-neg="${neg ? 1 : 0}" onclick="_sgTrocarSinal('${e.id}', this)" title="Trocar o sinal">${neg ? '−' : '+'}</button>
+          <input class="input sg-temp" id="sg-t-${e.id}" inputmode="decimal" autocomplete="off" placeholder="°C"
+                 ${ja ? `data-id="${ja.id}" data-orig="${Number(ja.temperatura)}" value="${_sgNum1(Math.abs(Number(ja.temperatura)))}"` : ''}
+                 oninput="_sgConferirLinha('${e.id}')">`;
       return `<div class="sg-eq" id="sg-eq-${e.id}">
         <div class="sg-eq-info">
           <div class="sg-eq-nome">${escapeHtml(_sgEqNome(e))}${e.patrimonio ? ` <span class="text-muted">#${escapeHtml(e.patrimonio)}</span>` : ''}</div>
-          <div class="sg-eq-sub">${_sgFaixa(e.faixa_min, e.faixa_max)}${u ? ` · última ${_sgFmtT(u.temperatura)} às ${_sgQuando(u.registrada_em)}` : ''}</div>
+          <div class="sg-eq-sub">${_sgFaixa(e.faixa_min, e.faixa_max)}${sub}</div>
         </div>
-        <div class="sg-eq-input">
-          <button class="sg-sinal" data-neg="${neg ? 1 : 0}" onclick="_sgTrocarSinal('${e.id}', this)" title="Trocar o sinal">${neg ? '−' : '+'}</button>
-          <input class="input sg-temp" id="sg-t-${e.id}" inputmode="decimal" autocomplete="off" placeholder="°C"
-                 oninput="_sgConferirLinha('${e.id}')">
-        </div>
+        <div class="sg-eq-input">${entrada}</div>
         <div class="sg-eq-acao" id="sg-a-${e.id}" style="display:none">
           <div class="sg-fora-rot">Fora da faixa</div>
           <input class="input" id="sg-ac-${e.id}" placeholder="Ação corretiva">
@@ -6420,23 +6496,52 @@ function _sgConferirLinha(id) {
 
 async function _sgSalvarAfericao() {
   if (_SG.salvando) return;
+  const r = _SG.retro;
+  let aferida = null;
+  if (r) {
+    if (!r.data || !r.turno || !r.motivo) { showToast('Preencha data, turno e motivo.', 'error'); return; }
+    if (!r.hora) { showToast('Informe a hora da medição.', 'error'); return; }
+    aferida = new Date(`${r.data}T${r.hora}:00`);
+    if (isNaN(aferida) || aferida > new Date()) { showToast('A medição não pode ser no futuro.', 'error'); return; }
+  }
   const eqs = _SG.equip.filter(e => e.area_id === _SG.areaSel && e.ativo);
-  const linhas = [];
+  const linhas = [], correcoes = [];
   for (const e of eqs) {
+    const el = document.getElementById('sg-t-' + e.id);
+    if (!el) continue;
     const v = _sgValor(e.id);
     if (v == null) continue;
     if (v < -60 || v > 150) { showToast(`${_sgEqNome(e)}: temperatura inválida.`, 'error'); return; }
+    const t = Math.round(v * 10) / 10;
     const ac = (document.getElementById('sg-ac-' + e.id)?.value || '').trim();
-    linhas.push({ equipamento_id: e.id, temperatura: Math.round(v * 10) / 10,
-                  acao_corretiva: _sgFora(v, e) && ac ? ac : null });
+    if (el.dataset.id) {                       // retroativa já lançada: correção
+      if (t !== Number(el.dataset.orig)) correcoes.push({ id: el.dataset.id, equipamento_id: e.id, temperatura: t,
+                                                         acao_corretiva: _sgFora(t, e) && ac ? ac : undefined });
+      continue;
+    }
+    const l = { equipamento_id: e.id, temperatura: t, acao_corretiva: _sgFora(v, e) && ac ? ac : null };
+    if (r) Object.assign(l, { tipo_lancamento: r.motivo, turno: r.turno, aferida_em: aferida.toISOString(),
+                              observacao: (r.obs || '').trim() || null });
+    linhas.push(l);
   }
-  if (!linhas.length) { showToast('Digite a temperatura de pelo menos um equipamento.', 'error'); return; }
+  if (!linhas.length && !correcoes.length) { showToast('Digite a temperatura de pelo menos um equipamento.', 'error'); return; }
   _SG.salvando = true;
-  const { error } = await sb.from('leituras_temperatura').insert(linhas);
+  let erro = null;
+  if (linhas.length) ({ error: erro } = await sb.from('leituras_temperatura').insert(linhas));
+  for (const c of correcoes) {
+    if (erro) break;
+    const upd = { temperatura: c.temperatura };
+    if (c.acao_corretiva) upd.acao_corretiva = c.acao_corretiva;
+    const { data, error } = await sb.from('leituras_temperatura').update(upd).eq('id', c.id).select('id').maybeSingle();
+    erro = error || (!data ? { message: 'seu perfil não pode corrigir esta leitura.' } : null);
+  }
   _SG.salvando = false;
-  if (error) { showToast('Não salvou: ' + error.message, 'error'); return; }
-  const fora = linhas.filter(l => _sgFora(l.temperatura, _sgEq(l.equipamento_id))).length;
-  showToast(`${linhas.length} aferição(ões) salva(s)${fora ? ` · ${fora} fora da faixa` : ''}.`, fora ? 'error' : 'success');
+  if (erro) { showToast('Não salvou: ' + erro.message, 'error'); return; }
+  const fora = [...linhas, ...correcoes].filter(l => _sgFora(l.temperatura, _sgEq(l.equipamento_id))).length;
+  const partes = [linhas.length ? `${linhas.length} aferição(ões) salva(s)` : '',
+                  correcoes.length ? `${correcoes.length} corrigida(s)` : '',
+                  fora ? `${fora} fora da faixa` : ''].filter(Boolean);
+  showToast(partes.join(' · ') + '.', fora ? 'error' : 'success');
   _SG.areaSel = null;
   await montarAfericao(_SG.raizAfericao);
   if (typeof window.sgAtualizarBadge === 'function') window.sgAtualizarBadge();
@@ -6460,7 +6565,7 @@ async function montarOcorrencias(seletor) {
   const [, lst] = await Promise.all([
     _sgCarregarBase(),
     sb.from('leituras_temperatura').select('*').eq('fora_faixa', true)
-      .gte('registrada_em', desde.toISOString()).order('registrada_em', { ascending: false }),
+      .gte('aferida_em', desde.toISOString()).order('aferida_em', { ascending: false }),
     carregarAutores(sb),
   ]);
   if (lst.error) { raiz.innerHTML = '<div class="empty-text">Não consegui carregar.</div>'; return; }
@@ -6476,7 +6581,8 @@ async function montarOcorrencias(seletor) {
       <div class="sg-ocorr" id="sg-oc-${l.id}">
         <div class="sg-ocorr-topo">
           <div><div class="sg-ocorr-loc">${loc(l)}</div>
-            <div class="text-muted" style="font-size:12px">${_sgQuando(l.registrada_em)} · ${_SG_TURNO[l.turno]} · ${escapeHtml(autorComPerfil(l.usuario_id) || nomeAutor(l.usuario_id) || '—')}</div></div>
+            <div class="text-muted" style="font-size:12px">${_sgQuando(l.aferida_em)} · ${_SG_TURNO[l.turno]} · ${escapeHtml(autorComPerfil(l.usuario_id) || nomeAutor(l.usuario_id) || '—')} ${_sgSelo(l)}</div>
+            ${l.observacao ? `<div class="ft-linha-obs">${escapeHtml(l.observacao)}</div>` : ''}</div>
           <div class="sg-ocorr-temp">${_sgFmtT(l.temperatura)}<div class="sg-ocorr-faixa">faixa ${_sgFaixa(l.faixa_min, l.faixa_max)}</div></div>
         </div>
         ${pode ? `
@@ -6498,7 +6604,7 @@ async function montarOcorrencias(seletor) {
     ${fechadas.length ? `<div class="table-wrap"><table class="data-table tabela-cards">
       <thead><tr><th>Quando</th><th>Equipamento</th><th class="num">Temp.</th><th>Ação corretiva</th><th>Encerrada</th>${_sgChefe() ? '<th></th>' : ''}</tr></thead>
       <tbody>${fechadas.map(l => `<tr>
-        <td data-label="Quando">${_sgQuando(l.registrada_em)}</td>
+        <td data-label="Quando">${_sgQuando(l.aferida_em)} ${_sgSelo(l)}</td>
         <td class="td-titulo">${loc(l)}</td>
         <td class="num" data-label="Temp.">${_sgFmtT(l.temperatura)}</td>
         <td data-label="Ação">${escapeHtml(l.acao_corretiva || '')}${l.chamado_engenharia ? ` <span class="ft-tag">engenharia${l.chamado_numero ? ' ' + escapeHtml(l.chamado_numero) : ''}</span>` : ''}</td>
@@ -6790,7 +6896,7 @@ async function montarSegurancaCozinha(seletor, opts = {}) {
       <td class="td-titulo">${escapeHtml(_sgEqNome(e))}</td>
       <td data-label="Faixa" class="text-muted">${_sgFaixa(e.faixa_min, e.faixa_max)}</td>
       <td class="num" data-label="Última">${u ? `<strong>${_sgFmtT(u.temperatura)}</strong>` : '<span class="text-muted">sem aferição</span>'}</td>
-      <td data-label="Quando" class="text-muted">${u ? _sgQuando(u.registrada_em) + ' · ' + escapeHtml(nomeAutor(u.usuario_id) || '') : ''}</td>
+      <td data-label="Quando" class="text-muted">${u ? _sgQuando(u.aferida_em) + ' · ' + escapeHtml(nomeAutor(u.usuario_id) || '') + ' ' + _sgSelo(u) : ''}</td>
       <td data-label="Situação">${!u ? '' : aberta ? `<span class="sg-ruim">fora da faixa</span>${u.acao_corretiva ? `<div class="ft-linha-obs">Ação: ${escapeHtml(u.acao_corretiva)}</div>` : ''}`
         : u.fora_faixa ? `<span class="sg-ok">encerrada</span>${u.acao_corretiva ? `<div class="ft-linha-obs">Ação: ${escapeHtml(u.acao_corretiva)}</div>` : ''}`
         : '<span class="sg-ok">ok</span>'}</td>
@@ -6866,8 +6972,8 @@ async function _sgGerarRelatorio() {
   if (eqs.length) {
     for (let i = 0; ; i += 1000) {
       const { data } = await sb.from('leituras_temperatura').select('*').in('equipamento_id', eqs.map(e => e.id))
-        .gte('registrada_em', ini.toISOString()).lt('registrada_em', fim.toISOString())
-        .order('registrada_em').range(i, i + 999);
+        .gte('aferida_em', ini.toISOString()).lt('aferida_em', fim.toISOString())
+        .order('aferida_em').range(i, i + 999);
       leit = leit.concat(data || []);
       if (!data || data.length < 1000) break;
     }
@@ -6879,13 +6985,25 @@ async function _sgGerarRelatorio() {
   const linhas = [];
   for (let d = 1; d <= dias; d++) {
     for (const turno of ['manha', 'tarde']) {
-      const doTurno = leit.filter(l => new Date(l.registrada_em).getDate() === d && l.turno === turno);
+      const doTurno = leit.filter(l => new Date(l.aferida_em).getDate() === d && l.turno === turno);
       const porEq = {};
       doTurno.forEach(l => { porEq[l.equipamento_id] = l; });   // a última do turno vale
       const quem = [...new Set(doTurno.map(l => nomeAutor(l.usuario_id)).filter(Boolean))].join(', ');
-      const hora = doTurno.length ? _sgHora(doTurno[0].registrada_em) : '';
+      const hora = doTurno.length ? _sgHora(doTurno[0].aferida_em) : '';
       const acoes = doTurno.filter(l => l.fora_faixa).map(l => `${_sgEqNome(_sgEq(l.equipamento_id))}: ${l.acao_corretiva || 'sem ação registrada'}`).join(' · ');
-      linhas.push({ d, turno, porEq, quem, hora, acoes, tem: doTurno.length > 0 });
+      // Lançado depois (migration 105): selo, quando e observação, para
+      // ninguém confundir com medição feita na hora.
+      const valem = Object.values(porEq);
+      const retro = valem.filter(_sgRetroativa);
+      const registro = [...new Set(retro.map(l => l.tipo_lancamento))].map(t => {
+        const ls = retro.filter(l => l.tipo_lancamento === t);
+        const quando = [...new Set(ls.map(l => _sgQuando(l.registrada_em).split(',')[0]))].join(', ');
+        const obs = [...new Set(ls.map(l => (l.observacao || '').trim()).filter(Boolean))].join('; ');
+        return `<span class="sg-selo sg-selo-${t}">${_SG_MOTIVO[t] || t}</span> lançado em ${quando}${obs ? ' · ' + escapeHtml(obs) : ''}`;
+      });
+      const nCorr = valem.filter(l => (l.correcoes || []).length).length;
+      if (nCorr) registro.push(`${nCorr} corrigida(s)`);
+      linhas.push({ d, turno, porEq, quem, hora, acoes, registro: registro.join('<br>'), tem: doTurno.length > 0 });
     }
   }
   const nomeMes = ini.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -6897,11 +7015,12 @@ async function _sgGerarRelatorio() {
     <div class="table-wrap"><table class="data-table sg-rel-tabela">
       <thead><tr><th>Dia</th><th>Turno</th><th>Hora</th>
         ${cols.map(e => `<th class="num" title="${escapeHtml(e.nome)}">${escapeHtml(e.codigo || e.patrimonio || e.nome)}<div class="sg-rel-faixa">${_sgFaixa(e.faixa_min, e.faixa_max)}</div></th>`).join('')}
-        <th>Responsável</th><th>Ação corretiva</th></tr></thead>
+        <th>Responsável</th><th>Ação corretiva</th><th>Registro</th></tr></thead>
       <tbody>${linhas.map(l => `<tr class="${l.turno === 'manha' ? 'sg-rel-m' : 'sg-rel-t'}">
         <td>${l.turno === 'manha' ? l.d : ''}</td><td>${_SG_TURNO[l.turno]}</td><td>${l.hora}</td>
         ${cols.map(e => { const x = l.porEq[e.id]; return `<td class="num${x && x.fora_faixa ? ' sg-rel-fora' : ''}">${x ? _sgNum1(x.temperatura) : ''}</td>`; }).join('')}
         <td>${escapeHtml(l.quem)}</td><td class="sg-rel-acao">${escapeHtml(l.acoes)}</td>
+        <td class="sg-rel-acao">${l.registro}</td>
       </tr>`).join('')}</tbody>
     </table></div>
     <div class="sg-rel-legenda">${cols.map(e => `<span><strong>${escapeHtml(e.codigo || e.patrimonio || '')}</strong> ${escapeHtml(e.nome)}${e.patrimonio && e.codigo ? ' #' + escapeHtml(e.patrimonio) : ''}</span>`).join('')}</div>`;
