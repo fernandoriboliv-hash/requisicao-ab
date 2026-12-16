@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestão de Cozinhas e Compras — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202611301207">
+<link rel="stylesheet" href="style.css?v=202612161237">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202611301207"></script>
+<script src="config.js?v=202612161237"></script>
 <style>
   body { display: flex; }
   .pend-card {
@@ -72,6 +72,19 @@
     letter-spacing: 1.5px; text-transform: uppercase;
     vertical-align: middle;
   }
+  /* Partes avulsas por destino (16/12/2026) */
+  .parte-avulsa { display: inline-flex; align-items: center; gap: 4px; padding: 0 2px 0 6px; margin: 1px 0;
+    border: 1px solid rgba(184,150,62,0.3); color: var(--gold); font-size: 11px; white-space: nowrap; }
+  .parte-avulsa button { background: none; border: none; color: inherit; opacity: .6; cursor: pointer;
+    font-size: 10px; padding: 0 4px; font-family: inherit; }
+  .parte-avulsa button:hover { opacity: 1; }
+  .parte-add { background: none; border: 1px dashed rgba(184,150,62,0.4); color: var(--gold); font-family: inherit;
+    font-size: 11px; padding: 0 6px; margin-left: 4px; cursor: pointer; }
+  .parte-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .parte-form[hidden] { display: none; }
+  .parte-form .select { max-width: 170px; font-size: 12px; padding: 4px 6px; }
+  .parte-form .input { width: 70px; font-size: 13px; padding: 4px 6px; }
+  .add-para { max-width: 150px; font-size: 12px; padding: 4px 6px; }
   /* Painel adicionar itens avulsos — catálogo navegável */
   .add-panel-wrap {
     background: var(--panel); border: 1px solid var(--border-subtle);
@@ -232,6 +245,8 @@
       <div class="nav-group-items">
         <div class="nav-item" data-proc="compra" onclick="goTab('compras',this)"><span class="nav-icon">$</span> Solicitações de Compra</div>
         <div class="nav-item" data-proc="req" onclick="goTab('requisicoes',this)"><span class="nav-icon">↔</span> Requisições Internas</div>
+        <!-- Pedidos à Compradora: escondido até a Gestão passar a enviar pelo sistema (16/12/2026) -->
+        <!-- <div class="nav-item" data-proc="compra" onclick="goTab('pedidosHist',this)"><span class="nav-icon">✉</span> Pedidos à Compradora</div> -->
       </div>
     </div>
 
@@ -413,6 +428,33 @@
       </div>
       <div id="saidaEstoque"></div>
       <div id="reqsContainer"><div class="loading-text">Carregando...</div></div>
+    </div>
+  </div>
+
+  <!-- ====================== HISTÓRICO PEDIDOS À COMPRADORA ====================== -->
+  <div class="tab-content" id="tab-pedidosHist">
+    <div class="main full">
+      <div class="filters-bar" style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+        <span class="text-muted" style="font-size:12px">De</span>
+        <input class="input" type="date" id="ph-de" style="max-width:160px">
+        <span class="text-muted" style="font-size:12px">até</span>
+        <input class="input" type="date" id="ph-ate" style="max-width:160px">
+        <select class="select" id="ph-cat" style="max-width:180px" onchange="renderPedidosHist()">
+          <option value="">Todas as categorias</option>
+          <option value="proteina">Proteína</option>
+          <option value="laticinios">Laticínios</option>
+          <option value="hortifruti">Hortifruti</option>
+          <option value="diversos">Diversos</option>
+        </select>
+        <button class="btn btn-sm btn-outline" onclick="carregarPedidosHist()">Buscar</button>
+        <button class="btn btn-sm btn-outline" onclick="exportarPedidosHist()" style="margin-left:auto">⤓ Excel</button>
+      </div>
+      <div style="margin-bottom:14px">
+        <input class="input" id="ph-item" oninput="renderPedidosHist()"
+               placeholder="Item ou fornecedor — ex.: brie, burrata, Guidara...">
+      </div>
+      <div id="pedidosHistResumo"></div>
+      <div id="pedidosHistContainer"><div class="loading-text">Carregando...</div></div>
     </div>
   </div>
 
@@ -930,6 +972,7 @@ const tabTitles = {
   reqCreate:    ['Solicitar Requisição', 'Criar requisição de estoque em nome de qualquer PDV'],
   compras:      ['Solicitações de Compra', 'Histórico completo de solicitações'],
   requisicoes:  ['Requisições Internas', 'Histórico de requisições de estoque por PDV'],
+  pedidosHist:  ['Pedidos à Compradora', 'O que foi pedido, a quem e por quanto'],
   niveis:       ['Consultar Estoque', 'Saldo teórico atual dos itens de câmara'],
   divergencias: ['Divergências de Estoque', 'Diferenças entre contagem física e saldo teórico'],
   relatorios:   ['Relatórios', 'Visibilidade quantitativa por PDV/período/categoria'],
@@ -1153,7 +1196,8 @@ function goTab(tab, el) {
   if (tab === 'lista')       carregarLista();
   if (tab === 'compras')     carregarHistoricoCompras();
   if (tab === 'requisicoes') carregarHistoricoReqs();
-  if (tab === 'catalogo')    renderCatalogoTable();
+  if (tab === 'pedidosHist') abrirPedidosHist();
+  if (tab === 'catalogo')   renderCatalogoTable();
   if (tab === 'pendentes')   carregarPendentes();
   if (tab === 'niveis')      carregarNiveisGer();
   if (tab === 'divergencias') carregarDivergencias();
@@ -1609,7 +1653,30 @@ function irParaData(d) {
 
 let listaConsolidada = null;
 // Persistem por sessão (limpam ao trocar de data ou recarregar página).
-let listaManualItens = {}; // { 'YYYY-MM-DD': [ {cat,key,item_id,nome,unidade,qtd_final} ] }
+let listaManualItens = {}; // { 'YYYY-MM-DD': [ {cat,key,item_id,nome,unidade,qtd_final,pdv_id} ] }
+
+// PARA QUEM É O AVULSO (16/12/2026)
+// O pedido que chega por WhatsApp ou de boca entra aqui como avulso. Com o
+// "Para", cada parte do item ganha dono: a cozinha que pediu ou o Estoque
+// (pdv_id vazio = compra do hotel). Ao gravar, a parte de cada cozinha vira
+// uma solicitação aprovada dela — entra no custo dela e aparece para a
+// Comissaria saber para onde vai o que chegar. Por decisão da Gestão, só
+// proteína e laticínios têm o "Para" por enquanto; o resto continua Estoque.
+const PARA_CATS = new Set(['proteina', 'laticinios']);
+function _paraCozinhas() {
+  return (state.pdvs || []).filter(p => p.tipo === 'pdv');
+}
+function _paraNome(pdvId) {
+  return pdvId ? (state.pdvsMap?.[pdvId]?.nome || 'Cozinha') : 'Estoque';
+}
+function _paraOpcoes() {
+  return '<option value="">Estoque</option>' + _paraCozinhas()
+    .map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
+}
+// Partes avulsas de um item da lista (todas as cozinhas + Estoque)
+function _partesManuais(data, cat, key) {
+  return (listaManualItens[data] || []).filter(m => m.cat === cat && m.key === key);
+}
 let listaRemovidos = {};   // { 'YYYY-MM-DD': Set<'cat:key'> }
 // De quais linhas de solicitacao_compra_itens cada linha consolidada veio.
 // { 'cat:key': [ {id, qtd} ] } — é por aqui que o corte volta para o banco.
@@ -1685,6 +1752,8 @@ function renderAddItens() {
           <button class="add-qty-btn" onclick="changeQtyAdd('${item.id}',-1)">−</button>
           <input class="add-qty-input" type="text" inputmode="${modoTeclado(item.unidade)}" value="1" onclick="this.select()">
           <button class="add-qty-btn" onclick="changeQtyAdd('${item.id}',1)">+</button>
+          ${PARA_CATS.has(item.categoria)
+            ? `<select class="select add-para" aria-label="Para quem">${_paraOpcoes()}</select>` : ''}
           <button class="add-item-btn" onclick="adicionarItemManual('${item.id}')">+ Adicionar</button>
         </div>
       </div>`;
@@ -1710,6 +1779,7 @@ async function carregarLista() {
 
   if (!listaRemovidos[data]) listaRemovidos[data] = new Set();
   if (!listaManualItens[data]) listaManualItens[data] = [];
+  if (!state.pdvs || !state.pdvs.length) await carregarPDVs();
 
   const { data: solcs } = await sb.from('solicitacoes_compra')
     .select('*, pdvs(nome), solicitacao_compra_itens(*)')
@@ -1739,18 +1809,24 @@ async function carregarLista() {
     for (const it of (s.solicitacao_compra_itens || [])) {
       const cat = it.item_categoria || 'diversos';
       const key = `${it.item_nome}__${it.item_unidade||''}`;
-      const qtd = parseFloat(it.quantidade_solicitada);
+      // Depois que a lista é gravada, vale o que a Gestão aprovou (corte
+      // incluso). Antes a tela voltava a mostrar o pedido cru ao recarregar,
+      // e a planilha gerada de novo desfazia o corte.
+      const qtd = it.quantidade_aprovada != null
+        ? parseFloat(it.quantidade_aprovada) : parseFloat(it.quantidade_solicitada);
       (listaOrigens[`${cat}:${key}`] ||= []).push({ id: it.id, qtd });
       if (listaRemovidos[data].has(`${cat}:${key}`)) continue;
+      if (!(qtd > 0)) continue;   // cortado para zero ao gravar
       if (!grupos[cat][key]) {
         grupos[cat][key] = {
           item_id: it.item_id, nome: it.item_nome, unidade: it.item_unidade,
-          total: 0, qtd_final: 0, pdvs: [], origem: 'auto', key, cat, manual: 0,
+          total: 0, qtd_final: 0, pdvs: [], partes: [], origem: 'auto', key, cat, manual: 0,
         };
       }
       grupos[cat][key].total += qtd;
       grupos[cat][key].qtd_final = grupos[cat][key].total;
-      grupos[cat][key].pdvs.push({ pdv: s.pdvs?.nome || '—', qtd });
+      // pdv vazio = compra do hotel, que é a parte Estoque
+      grupos[cat][key].pdvs.push({ pdv: s.pdvs?.nome || 'Estoque', qtd });
     }
   }
 
@@ -1762,7 +1838,7 @@ async function carregarLista() {
       grupos[m.cat][m.key] = {
         item_id: m.item_id, nome: m.nome, unidade: m.unidade,
         total: 0, qtd_final: qtdM,
-        pdvs: [], origem: 'manual', key: m.key, cat: m.cat, manual: qtdM,
+        pdvs: [], partes: [], origem: 'manual', key: m.key, cat: m.cat, manual: qtdM,
       };
     } else {
       // Avulso somado a um item que os PDVs já pediram. A parte avulsa fica
@@ -1771,6 +1847,11 @@ async function carregarLista() {
       grupos[m.cat][m.key].qtd_final = (grupos[m.cat][m.key].qtd_final || 0) + qtdM;
       grupos[m.cat][m.key].manual = (grupos[m.cat][m.key].manual || 0) + qtdM;
     }
+    // Uma parte por destino: o mesmo destino lançado duas vezes soma
+    const partes = grupos[m.cat][m.key].partes;
+    const pa = partes.find(p => p.pdv_id === (m.pdv_id || null));
+    if (pa) pa.qtd += qtdM;
+    else partes.push({ pdv_id: m.pdv_id || null, nome: _paraNome(m.pdv_id), qtd: qtdM });
   }
 
   listaConsolidada = grupos;
@@ -1805,16 +1886,28 @@ async function carregarLista() {
       <div class="lista-item-row" style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid var(--border-subtle);padding-bottom:6px">
         <div>Item</div><div>Total PDVs</div><div>Unid.</div><div>Detalhe por PDV</div><div class="text-right">Qtd Final</div>
       </div>
-      ${itens.map((it) => {
+      ${itens.map((it, n) => {
         const kEsc = it.key.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+        const sistema = it.pdvs.map(p => `${escapeHtml(p.pdv)}: ${p.qtd.toFixed(1)}`).join(' · ');
+        const partes = (it.partes || []).filter(p => p.qtd > 0).map(p =>
+          `<span class="parte-avulsa">${escapeHtml(p.nome)}: ${p.qtd.toFixed(1)}<button title="Tirar esta parte"
+             onclick="removerParte('${cat}','${kEsc}','${p.pdv_id || ''}')">✕</button></span>`).join(' ');
+        const formId = `pf-${cat}-${n}`;
         return `<div class="lista-item-row">
 
           <div>${escapeHtml(it.nome)}${it.origem === 'manual' ? '<span class="badge-manual">avulso</span>' : ''}</div>
           <div class="num">${it.origem === 'manual' ? '—' : it.total.toFixed(1)}</div>
           <div class="text-muted">${it.unidade||'—'}</div>
-          <div class="lista-pdv-list">${it.pdvs.length ? it.pdvs.map(p => `${escapeHtml(p.pdv)}: ${p.qtd.toFixed(1)}`).join(' · ') : '<span class="text-muted">—</span>'}${
+          <div class="lista-pdv-list">${sistema}${sistema && partes ? ' · ' : ''}${partes}${!sistema && !partes ? '<span class="text-muted">—</span>' : ''}${
             cat === 'hortifruti' && sug.porItem.has(it.item_id)
-              ? ` <span class="sug-chip">sugerido ${_sugFmt(sug.porItem.get(it.item_id).sugerido)}</span>` : ''}</div>
+              ? ` <span class="sug-chip">sugerido ${_sugFmt(sug.porItem.get(it.item_id).sugerido)}</span>` : ''}${
+            PARA_CATS.has(cat) ? ` <button class="parte-add" onclick="abrirParte('${formId}')">+ cozinha</button>
+              <span class="parte-form" id="${formId}" hidden>
+                <select class="select" aria-label="Para quem">${_paraOpcoes()}</select>
+                <input class="input" type="text" inputmode="decimal" placeholder="Qtd" aria-label="Quantidade">
+                <button class="btn btn-sm btn-primary" onclick="adicionarParte('${cat}','${kEsc}','${formId}')">Somar</button>
+                <button class="btn btn-sm btn-outline" onclick="abrirParte('${formId}', false)">Cancelar</button>
+              </span>` : ''}</div>
           <div class="lista-qtd-cell">
             <input class="lista-final-input" type="text" inputmode="decimal"
               value="${(it.qtd_final||0).toFixed(1)}"
@@ -1836,12 +1929,66 @@ function setQtdFinal(cat, key, val) {
   if (listaConsolidada[cat] && listaConsolidada[cat][key]) {
     listaConsolidada[cat][key].qtd_final = v;
   }
-  // Se é item manual, atualiza também a lista persistente
+  // Item só avulso: a Qtd Final é a soma das partes. Com uma parte só, ela
+  // recebe o número; com várias, a diferença vai para a parte Estoque — a
+  // parte de uma cozinha só muda tirando (✕) e lançando de novo.
   const data = document.getElementById('lista-data').value || isoDate(new Date());
-  const m = (listaManualItens[data] || []).find(x => x.cat === cat && x.key === key);
-  if (m) m.qtd_final = v;
+  const row = listaConsolidada[cat] && listaConsolidada[cat][key];
+  const partes = _partesManuais(data, cat, key);
+  if (row && row.origem === 'manual' && partes.length) {
+    if (partes.length === 1) partes[0].qtd_final = v;
+    else {
+      const soma = partes.reduce((s, p) => s + (parseFloat(p.qtd_final) || 0), 0);
+      const dif = v - soma;
+      const est = partes.find(p => !p.pdv_id);
+      if (est && (parseFloat(est.qtd_final) || 0) + dif >= 0) est.qtd_final = (parseFloat(est.qtd_final) || 0) + dif;
+      else if (!est && dif > 0) listaManualItens[data].push({ ...partes[0], pdv_id: null, qtd_final: dif });
+      else showToast('Para diminuir a parte de uma cozinha, tire a parte (✕) e lance de novo.', 'error');
+    }
+    carregarLista();
+    return;
+  }
   // Atualiza sidebar (mudança de qty)
   if (typeof atualizarCartSidebarLista === 'function') atualizarCartSidebarLista();
+}
+
+function abrirParte(formId, abrir = true) {
+  const f = document.getElementById(formId);
+  if (!f) return;
+  f.hidden = !abrir;
+  if (abrir) f.querySelector('input').focus();
+}
+
+// "+ cozinha" na linha do item: soma uma parte avulsa para a cozinha escolhida
+function adicionarParte(cat, key, formId) {
+  const f = document.getElementById(formId);
+  const row = listaConsolidada?.[cat]?.[key];
+  if (!f || !row) return;
+  const pdvId = f.querySelector('select').value || null;
+  const { n: qtd, erro } = numQtd(f.querySelector('input').value, { unidade: row.unidade });
+  if (erro) { showToast(erro, 'error'); return; }
+  _somarAvulso({ cat, key, item_id: row.item_id, nome: row.nome, unidade: row.unidade }, qtd, pdvId);
+  showToast(`${row.nome.slice(0, 40)}: ${qtd} ${row.unidade || ''} para ${_paraNome(pdvId)}.`, 'success');
+  carregarLista();
+}
+
+function removerParte(cat, key, pdvId) {
+  const data = document.getElementById('lista-data').value || isoDate(new Date());
+  const alvo = pdvId || null;
+  listaManualItens[data] = (listaManualItens[data] || [])
+    .filter(m => !(m.cat === cat && m.key === key && (m.pdv_id || null) === alvo));
+  carregarLista();
+}
+
+// Soma no avulso do mesmo item e mesmo destino, ou cria a parte
+function _somarAvulso(base, qtd, pdvId) {
+  const data = document.getElementById('lista-data').value || isoDate(new Date());
+  if (!listaManualItens[data]) listaManualItens[data] = [];
+  const existente = listaManualItens[data]
+    .find(m => m.cat === base.cat && m.key === base.key && (m.pdv_id || null) === (pdvId || null));
+  if (existente) existente.qtd_final = (parseFloat(existente.qtd_final) || 0) + qtd;
+  else listaManualItens[data].push({ ...base, qtd_final: qtd, pdv_id: pdvId || null });
+  if (listaRemovidos[data]) listaRemovidos[data].delete(`${base.cat}:${base.key}`);
 }
 
 function adicionarItemManual(itemId) {
@@ -1851,35 +1998,16 @@ function adicionarItemManual(itemId) {
   if (!item) { showToast('Item não encontrado.', 'error'); return; }
   const { n: qty, erro } = numQtd(input ? input.value : '', { unidade: item.unidade });
   if (erro) { showToast(erro, 'error'); return; }
-  const data = document.getElementById('lista-data').value || isoDate(new Date());
-  if (!listaManualItens[data]) listaManualItens[data] = [];
   const cat = item.categoria || 'diversos';
   const key = `${item.nome}__${item.unidade||''}`;
-
-  // Se já está na lista (auto ou manual), soma na Qtd Final da linha existente.
-  const jaAuto = listaConsolidada && listaConsolidada[cat] && listaConsolidada[cat][key] && listaConsolidada[cat][key].origem === 'auto';
-  if (jaAuto) {
-    listaConsolidada[cat][key].qtd_final = (listaConsolidada[cat][key].qtd_final || 0) + qty;
-    // Persiste o incremento como manual pra não zerar ao recarregar carregarLista.
-    listaManualItens[data].push({
-      cat, key, item_id: item.id, nome: item.nome,
-      unidade: item.unidade, qtd_final: qty,
-    });
-  } else {
-    const existente = listaManualItens[data].find(m => m.cat === cat && m.key === key);
-    if (existente) {
-      existente.qtd_final = (parseFloat(existente.qtd_final)||0) + qty;
-    } else {
-      listaManualItens[data].push({
-        cat, key, item_id: item.id, nome: item.nome,
-        unidade: item.unidade, qtd_final: qty,
-      });
-    }
-  }
-  if (listaRemovidos[data]) listaRemovidos[data].delete(`${cat}:${key}`);
+  // Se o item já está na lista (pedido pelas cozinhas ou avulso), a parte
+  // soma na mesma linha: a Qtd Final é o total de todas as partes.
+  const sel = document.querySelector(`#addrow-${itemId} .add-para`);
+  const pdvId = (PARA_CATS.has(cat) && sel && sel.value) || null;
+  _somarAvulso({ cat, key, item_id: item.id, nome: item.nome, unidade: item.unidade }, qty, pdvId);
   carregarLista();
   if (input) input.value = '1';
-  showToast(`${item.nome.slice(0,40)} adicionado (${qty} ${item.unidade}).`, 'success');
+  showToast(`${item.nome.slice(0,40)} adicionado (${qty} ${item.unidade}) para ${_paraNome(pdvId)}.`, 'success');
 }
 
 function removerItemLista(cat, key, origem) {
@@ -2430,12 +2558,35 @@ async function gerarPlanilhaPedido() {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     _ppMostrarResultado(r, a.download);
+    await _ppGravarEMarcar();
   } catch (e) {
     console.error('[planilha]', e);
     showToast('Não foi possível gerar a planilha: ' + (e.message || e), 'error');
   } finally {
     btn.disabled = false; btn.textContent = '⤓ Gerar planilha';
   }
+}
+
+// Gerar a planilha vale como envio à compradora (16/12/2026): a lista da tela
+// é gravada (cortes + avulsos com o dono de cada parte) e as aprovadas da
+// competência ficam marcadas como enviadas — é o que a Comissaria passa a ver
+// em "Pedidos chegando".
+async function _ppGravarEMarcar() {
+  const data = document.getElementById('lista-data').value || isoDate(new Date());
+  const cont = document.getElementById('ppResultado');
+  const nota = (html, erro) => cont.insertAdjacentHTML('afterbegin',
+    `<div class="aviso ${erro ? 'aviso-error' : 'aviso-info'}" style="margin-bottom:12px">${html}</div>`);
+  try {
+    const g = await _gravarLista(data);
+    const { data: n, error } = await sb.rpc('marcar_lista_enviada_compradora', { p_data_competencia: data });
+    if (error) throw error;
+    nota(`Lista gravada${g.ajustes ? ` · ${g.ajustes} ajuste(s)` : ''}${g.avulsos
+      ? ` · ${g.avulsos} avulso(s) para ${escapeHtml(g.destinos.join(', '))}` : ''} · ${n} pedido(s) marcado(s) como enviado(s) à compradora.`);
+  } catch (e) {
+    console.error('[gravar lista]', e);
+    nota(`A planilha saiu, mas a lista não foi gravada: ${escapeHtml(e.message || String(e))}. Gere a planilha de novo.`, true);
+  }
+  await carregarLista();
 }
 
 function _ppMostrarResultado(r, nomeArq) {
@@ -2535,6 +2686,124 @@ function exportarHistoricoCompras() {
     }
   }
   baixarCSV(`solicitacoes_compra.csv`, linhas);
+}
+
+// =====================================================================
+// HISTÓRICO DE PEDIDOS À COMPRADORA (30/11/2026)
+// =====================================================================
+// Lê pedido_historico: as planilhas "Pedido DD.MM" carregadas (origem
+// 'arquivo') e os itens pedidos no corpo do e-mail (origem 'email', sem
+// preço). Preço e valor vêm da própria planilha (migration 104); dia sem
+// arquivo na pasta fica sem preço. data_pedido = dia de entrega do nome do
+// arquivo. PostgREST corta em 1000 linhas: pagina com .range().
+function abrirPedidosHist() {
+  const de = document.getElementById('ph-de');
+  if (!de.value) {
+    const h = new Date();
+    document.getElementById('ph-ate').value = isoDate(h);
+    de.value = isoDate(new Date(h.getFullYear(), h.getMonth() - 2, 1));
+  }
+  if (!state.pedidosHist) carregarPedidosHist();
+}
+
+async function carregarPedidosHist() {
+  const de = document.getElementById('ph-de').value;
+  const ate = document.getElementById('ph-ate').value;
+  const cont = document.getElementById('pedidosHistContainer');
+  cont.innerHTML = '<div class="loading-text">Carregando...</div>';
+  let todos = [];
+  for (let i = 0; ; i += 1000) {
+    let q = sb.from('pedido_historico')
+      .select('id, data_pedido, categoria, item_nome, item_id, quantidade, unidade, fornecedor, preco_unitario, valor, origem')
+      .order('data_pedido', { ascending: false }).order('id').range(i, i + 999);
+    if (de) q = q.gte('data_pedido', de);
+    if (ate) q = q.lte('data_pedido', ate);
+    const { data, error } = await q;
+    if (error) { cont.innerHTML = `<div class="empty-text">Erro: ${escapeHtml(error.message)}</div>`; return; }
+    todos = todos.concat(data || []);
+    if (!data || data.length < 1000) break;
+  }
+  state.pedidosHist = todos;
+  renderPedidosHist();
+}
+
+function _phFiltrados() {
+  const termo = document.getElementById('ph-item').value.trim();
+  const cat = document.getElementById('ph-cat').value;
+  return (state.pedidosHist || []).filter(r =>
+    (!cat || r.categoria === cat) &&
+    (!termo || itemCasaBusca(r.item_nome, termo) || itemCasaBusca(r.fornecedor || '', termo)));
+}
+
+function renderPedidosHist() {
+  const lista = _phFiltrados();
+  const termo = document.getElementById('ph-item').value.trim();
+  const cont = document.getElementById('pedidosHistContainer');
+  const res = document.getElementById('pedidosHistResumo');
+  const fmt = (n, c = 2) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+  if (!lista.length) { res.innerHTML = ''; cont.innerHTML = '<div class="empty-text">Nada encontrado.</div>'; return; }
+
+  // Resumo por item (nome da linha + unidade): só com busca, senão vira a lista inteira
+  if (termo) {
+    const g = new Map();
+    for (const r of lista) {
+      const k = r.item_nome + '|' + (r.unidade || '');
+      if (!g.has(k)) g.set(k, { nome: r.item_nome, un: r.unidade || '', q: 0, v: 0, n: 0, precos: [], forn: new Set() });
+      const x = g.get(k);
+      x.q += +r.quantidade; x.v += +(r.valor || 0); x.n++;
+      if (r.preco_unitario) x.precos.push({ d: r.data_pedido, p: +r.preco_unitario });
+      if (r.fornecedor) x.forn.add(r.fornecedor);
+    }
+    const linhas = [...g.values()].sort((a, b) => b.v - a.v || b.q - a.q);
+    res.innerHTML = `<table class="data-table tabela-cards" style="margin-bottom:18px">
+      <thead><tr><th>Item</th><th>Unid.</th><th>Pedidos</th><th>Quantidade</th><th>Valor</th><th>Último preço</th><th>Menor</th><th>Maior</th><th>Fornecedor</th></tr></thead>
+      <tbody>${linhas.map(x => {
+        const ps = x.precos.sort((a, b) => a.d.localeCompare(b.d));
+        const ult = ps.length ? ps[ps.length - 1] : null;
+        const min = ps.length ? Math.min(...ps.map(p => p.p)) : null;
+        const max = ps.length ? Math.max(...ps.map(p => p.p)) : null;
+        return `<tr>
+          <td class="td-titulo">${escapeHtml(x.nome)}</td>
+          <td data-label="Unidade">${escapeHtml(x.un)}</td>
+          <td data-label="Pedidos">${x.n}</td>
+          <td data-label="Quantidade">${fmt(x.q, x.q % 1 ? 2 : 0)}</td>
+          <td data-label="Valor">${x.v ? 'R$ ' + fmt(x.v) : '—'}</td>
+          <td data-label="Último preço">${ult ? 'R$ ' + fmt(ult.p) + ` <span class="text-muted">${ptDate(ult.d).slice(0, 5)}</span>` : '—'}</td>
+          <td data-label="Menor">${min !== null ? 'R$ ' + fmt(min) : '—'}</td>
+          <td data-label="Maior">${max !== null ? 'R$ ' + fmt(max) : '—'}</td>
+          <td class="text-muted" data-label="Fornecedor">${escapeHtml([...x.forn].join(' · '))}</td>
+        </tr>`;
+      }).join('')}</tbody></table>`;
+  } else {
+    const v = lista.reduce((a, r) => a + +(r.valor || 0), 0);
+    res.innerHTML = `<div class="text-muted" style="font-size:12px;margin-bottom:8px">${lista.length} linhas · R$ ${fmt(v)}</div>`;
+  }
+
+  const MAX = 500;
+  const catLabels = { proteina: 'Proteína', laticinios: 'Laticínios', hortifruti: 'Hortifruti', diversos: 'Diversos' };
+  cont.innerHTML = `<table class="data-table tabela-cards">
+    <thead><tr><th>Entrega</th><th>Item</th><th>Categoria</th><th>Qtd</th><th>Unid.</th><th>Preço</th><th>Valor</th><th>Fornecedor</th><th>Origem</th></tr></thead>
+    <tbody>${lista.slice(0, MAX).map(r => `<tr>
+      <td data-label="Entrega">${ptDate(r.data_pedido)}</td>
+      <td class="td-titulo">${escapeHtml(r.item_nome)}</td>
+      <td data-label="Categoria"><span class="cat-pill cat-${r.categoria}">${catLabels[r.categoria] || r.categoria}</span></td>
+      <td data-label="Qtd">${fmt(r.quantidade, +r.quantidade % 1 ? 2 : 0)}</td>
+      <td data-label="Unidade">${escapeHtml(r.unidade || '')}</td>
+      <td data-label="Preço">${r.preco_unitario ? 'R$ ' + fmt(r.preco_unitario) : '—'}</td>
+      <td data-label="Valor">${r.valor ? 'R$ ' + fmt(r.valor) : '—'}</td>
+      <td class="text-muted" data-label="Fornecedor">${escapeHtml(r.fornecedor || '')}</td>
+      <td class="text-muted" data-label="Origem">${r.origem === 'email' ? 'Corpo do e-mail' : 'Planilha'}</td>
+    </tr>`).join('')}</tbody></table>`
+    + (lista.length > MAX ? `<div class="text-muted" style="font-size:12px;margin-top:8px">Mostrando ${MAX} de ${lista.length} linhas. O Excel traz todas.</div>` : '');
+}
+
+function exportarPedidosHist() {
+  const lista = _phFiltrados();
+  if (!lista.length) return;
+  const linhas = [['Entrega', 'Categoria', 'Item', 'Qtd', 'Unid', 'Preço', 'Valor', 'Fornecedor', 'Origem']];
+  lista.forEach(r => linhas.push([r.data_pedido, r.categoria, r.item_nome, r.quantidade, r.unidade || '',
+    r.preco_unitario ?? '', r.valor ?? '', r.fornecedor || '', r.origem === 'email' ? 'Corpo do e-mail' : 'Planilha']));
+  baixarCSV('pedidos_a_compradora.csv', linhas);
 }
 
 // =====================================================================
@@ -4720,7 +4989,10 @@ function abrirRevisaoLista() {
         <tbody>
         ${itens.map(it => `
           <tr>
-            <td>${escapeHtml(it.nome)}${it.origem === 'manual' ? ' <span class="badge-manual">avulso</span>' : ''}</td>
+            <td>${escapeHtml(it.nome)}${it.origem === 'manual' ? ' <span class="badge-manual">avulso</span>' : ''}${
+              (it.partes || []).some(p => p.pdv_id)
+                ? `<div class="text-muted" style="font-size:11px">${(it.partes || []).filter(p => p.qtd > 0)
+                    .map(p => `${escapeHtml(p.nome)}: ${p.qtd.toFixed(1)}`).join(' · ')}</div>` : ''}</td>
             <td style="text-align:right">${(it.qtd_final||0).toFixed(1)}</td>
             <td>${it.unidade || ''}</td>
           </tr>`).join('')}
@@ -4755,26 +5027,29 @@ function fecharRevisaoLista() {
 // de custo de quem pediu pouco.
 let _enviandoLista = false;
 
-async function confirmarEnvioLista() {
-  if (_enviandoLista) return;
-  if (!listaConsolidada) { showToast('Gere a lista primeiro.', 'error'); return; }
-  const data = document.getElementById('lista-data').value || isoDate(new Date());
-
+// Grava a lista no banco: cortes nas linhas das cozinhas e as partes avulsas,
+// uma solicitação aprovada por destino (cada cozinha + Estoque/hotel).
+// Usada por "Confirmar e Enviar" e por "Gerar planilha". Devolve o que gravou;
+// lança erro se algo falhar (o que já gravou sai da memória, então repetir
+// não duplica).
+async function _gravarLista(data) {
   // ── 1 e 2: o que volta para as solicitações dos PDVs ──────────────
   const ajustes = [];   // { id, qtd }
-  const avulsos = [];   // linhas da solicitação do hotel
+  const avulsos = new Map();   // pdv_id ('' = hotel) → linhas
 
   for (const cat of ['proteina','laticinios','hortifruti','diversos']) {
     for (const it of Object.values(listaConsolidada[cat] || {})) {
       const origens = listaOrigens[`${cat}:${it.key}`] || [];
       const parteManual = Math.max(0, parseFloat(it.manual) || 0);
-      const parteAvulsa = it.origem === 'manual' ? (parseFloat(it.qtd_final) || 0) : parteManual;
 
-      if (parteAvulsa > 0) {
-        avulsos.push({
+      for (const p of (it.partes || [])) {
+        if (!(p.qtd > 0)) continue;
+        const dest = p.pdv_id || '';
+        if (!avulsos.has(dest)) avulsos.set(dest, []);
+        avulsos.get(dest).push({
           item_id: it.item_id || null, item_nome: it.nome,
           item_categoria: cat, item_unidade: it.unidade || null,
-          quantidade_solicitada: +parteAvulsa.toFixed(3),
+          quantidade_solicitada: +p.qtd.toFixed(3),
         });
       }
       if (!origens.length) continue;
@@ -4797,61 +5072,64 @@ async function confirmarEnvioLista() {
     (listaOrigens[catKey] || []).forEach(o => ajustes.push({ id: o.id, qtd: 0 }));
   });
 
-  if (!ajustes.length && !avulsos.length) {
-    showToast('Nada mudou em relação ao que os PDVs já pediram — a compradora já está vendo esta lista.', 'info');
-    fecharRevisaoLista();
-    return;
+  if (!ajustes.length && !avulsos.size) return { ajustes: 0, avulsos: 0, destinos: [] };
+
+  for (const a of ajustes) {
+    const { error } = await sb.from('solicitacao_compra_itens')
+      .update({ quantidade_aprovada: a.qtd }).eq('id', a.id);
+    if (error) throw error;
   }
 
+  // ── 3: uma solicitação aprovada por destino ───────────────────────
+  // pdv vazio = compra do hotel (parte Estoque). Parte de cozinha nasce como
+  // pedido aprovado DELA: entra no custo dela e a Comissaria sabe para onde
+  // vai. Nasce 'aprovada' porque quem aprova é quem está lançando; quem
+  // carimba aprovado_por/aprovado_em é o banco (migration 43).
+  let numAvulsos = 0;
+  const destinos = [];
+  for (const [dest, itens] of avulsos) {
+    const chave = 'ger-lista:' + (dest || 'hotel');
+    const { error } = await sb.rpc('criar_solicitacao_compra', {
+      p_pdv_id:           dest || null,
+      p_data_entrega:     null,
+      p_observacao:       dest ? 'Pedido fora do sistema (WhatsApp ou verbal), lançado pela Gestão'
+                               : 'Itens avulsos lançados pela Gestão (compra do hotel)',
+      p_client_token:     tokenCarrinho(chave),
+      p_itens:            itens,
+      p_status:           'aprovada',
+      p_data_competencia: data,
+    });
+    // Duplicado = já tinha sido gravado (mesmo token): segue sem duplicar.
+    if (error && !ehEnvioDuplicado(error)) throw error;
+    // Gravado no banco, sai da memória: senão o próximo envio duplicaria.
+    // E o token morre junto: reaproveitado, faria esta lista voltar.
+    listaManualItens[data] = (listaManualItens[data] || []).filter(m => (m.pdv_id || '') !== dest);
+    resetTokenCarrinho(chave);
+    if (!error) { numAvulsos += itens.length; destinos.push(_paraNome(dest || null)); }
+  }
+  return { ajustes: ajustes.length, avulsos: numAvulsos, destinos };
+}
+
+async function confirmarEnvioLista() {
+  if (_enviandoLista) return;
+  if (!listaConsolidada) { showToast('Gere a lista primeiro.', 'error'); return; }
+  const data = document.getElementById('lista-data').value || isoDate(new Date());
   _enviandoLista = true;
   const btn = document.getElementById('btnConfirmarLista');
   if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
-
   try {
-    for (const a of ajustes) {
-      const { error } = await sb.from('solicitacao_compra_itens')
-        .update({ quantidade_aprovada: a.qtd }).eq('id', a.id);
-      if (error) throw error;
-    }
-
-    let numAvulsos = 0;
-    if (avulsos.length) {
-      // pdv_id NULL = compra do hotel. Nasce 'aprovada' porque quem aprova é
-      // justamente quem está lançando.
-      // Transação única (migration 43). Quem carimba aprovado_por/aprovado_em
-      // agora é o banco, a partir de quem chamou — a tela não precisa (nem
-      // deve) dizer quem aprovou.
-      const { error } = await sb.rpc('criar_solicitacao_compra', {
-        p_pdv_id:           null,
-        p_data_entrega:     null,
-        p_observacao:       'Itens avulsos lançados pela Gestão (compra do hotel)',
-        p_client_token:     tokenCarrinho('ger-lista'),
-        p_itens:            avulsos,
-        p_status:           'aprovada',
-        p_data_competencia: data,
-      });
-      if (error) {
-        if (ehEnvioDuplicado(error)) {
-          showToast('Esta lista já havia sido enviada — nada foi duplicado.', 'info');
-          fecharRevisaoLista();
-          return;
-        }
-        throw error;
-      }
-      numAvulsos = avulsos.length;
-      // Gravado no banco, some da memória: senão o próximo envio duplicaria.
-      listaManualItens[data] = [];
-      // E o token tem que morrer junto: ele é a chave de idempotência da
-      // função, e reaproveitado faria a próxima lista voltar esta aqui.
-      resetTokenCarrinho('ger-lista');
-    }
-
+    const g = await _gravarLista(data);
     fecharRevisaoLista();
-    showToast(`Lista enviada para a compradora — ${ajustes.length} ajuste(s)`
-      + (numAvulsos ? ` e ${numAvulsos} item(ns) avulso(s)` : '') + '.', 'success');
+    if (!g.ajustes && !g.avulsos) {
+      showToast('Nada mudou em relação ao que já estava gravado.', 'info');
+    } else {
+      showToast(`Lista gravada — ${g.ajustes} ajuste(s)`
+        + (g.avulsos ? ` e ${g.avulsos} item(ns) avulso(s) (${g.destinos.join(', ')})` : '') + '.', 'success');
+    }
     await carregarLista();
   } catch (err) {
     showToast(msgErroLista(err), 'error');
+    await carregarLista();
   } finally {
     _enviandoLista = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Confirmar e Enviar'; }

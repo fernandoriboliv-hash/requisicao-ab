@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comissaria — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100845">
+<link rel="stylesheet" href="style.css?v=202612161237">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612100845"></script>
+<script src="config.js?v=202612161237"></script>
 <style>
   /* Lista de requisições */
   .req-card {
@@ -764,6 +764,15 @@
     .cart-sidebar-item { font-size: 15px; }
     .cart-sidebar-item .cs-qty { font-size: 16px; }
   }
+/* Pedidos chegando (16/12/2026) */
+.cheg-lista { display: flex; flex-direction: column; }
+.cheg-linha { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.06)); }
+.cheg-item { font-size: 14px; }
+.cheg-qtd { text-align: right; font-variant-numeric: tabular-nums; color: var(--gold); white-space: nowrap; }
+.cheg-para { font-size: 13px; font-weight: 600; }
+.cheg-info { grid-column: 1 / -1; font-size: 12px; }
+#chegBusca { font-size: 16px; }
 </style>
 </head>
 <body>
@@ -805,6 +814,7 @@
       </div>
     </div>
 
+    <div class="nav-item" onclick="goTab('chegando',this)"><span class="nav-icon">⇣</span> Pedidos chegando</div>
     <div class="nav-item" data-proc="compra" onclick="goTab('compra',this)"><span class="nav-icon">$</span> Solicitar Compra</div>
     <div class="nav-item" onclick="goTab('fichas',this)"><span class="nav-icon">▤</span> Fichas Técnicas</div>
     <div class="nav-item" onclick="goTab('descartes',this)"><span class="nav-icon">⊘</span> Descartes</div>
@@ -913,6 +923,15 @@
     <div id="m-items"><div class="loading-text">Carregando catálogo...</div></div>
   </div>
 
+
+  <!-- ========================================================== -->
+  <!-- ABA PEDIDOS CHEGANDO — o que foi pedido à compradora        -->
+  <!-- ========================================================== -->
+  <div class="tab-content" id="tab-chegando">
+    <input class="input" id="chegBusca" type="search" autocomplete="off" style="width:100%;margin-bottom:14px"
+           placeholder="Buscar item (ex.: salmão, manteiga)" aria-label="Buscar item" oninput="renderChegando()">
+    <div id="chegResultado"><div class="text-muted">Digite o nome do item.</div></div>
+  </div>
 
   <!-- ========================================================== -->
   <!-- ABA HISTÓRICO — o que já passou pela Comissaria             -->
@@ -1483,7 +1502,119 @@ function ptDate(d) {
   return new Date(s.length <= 10 ? s + 'T00:00:00' : s).toLocaleDateString('pt-BR');
 }
 
+// =====================================================================
+// PEDIDOS CHEGANDO (16/12/2026)
+// =====================================================================
+// A Comissaria recebe a mercadoria e precisa saber para onde vai cada item.
+// Busca pelo item o que foi APROVADO e ENVIADO à compradora (o envio é
+// marcado quando a Gestão gera a planilha do pedido — migration 106) e
+// mostra a cozinha, quem pediu, a quantidade e as datas. Janela de 7 dias;
+// pedidos mais antigos só aparecem quando não há nada nos 7 dias, e com
+// aviso. "Estoque" = compra do hotel, sem cozinha.
+const CHEG_DIAS = 7;
+const CHEG_ANTIGOS_DIAS = 90;
+state.cheg = { recentes: null, antigos: null, autores: {} };
+
+async function abrirTelaChegando() {
+  const inp = document.getElementById('chegBusca');
+  if (inp && window.innerWidth > 900) inp.focus();
+  if (!state.cheg.recentes) {
+    document.getElementById('chegResultado').innerHTML = '<div class="loading-text">Carregando...</div>';
+    try { state.cheg.recentes = await _chegCarregar(CHEG_DIAS, 0); }
+    catch (e) {
+      document.getElementById('chegResultado').innerHTML =
+        `<div class="empty-text">Erro ao carregar: ${escapeHtml(e.message || String(e))}</div>`;
+      return;
+    }
+  }
+  renderChegando();
+}
+
+// Linhas de item das solicitações enviadas entre (hoje - ateDias) e (hoje - aPartirDias)
+async function _chegCarregar(ateDias, aPartirDias) {
+  const desde = new Date(Date.now() - ateDias * 86400000).toISOString();
+  const ate = new Date(Date.now() - aPartirDias * 86400000).toISOString();
+  const solcs = [];
+  for (let de = 0; ; de += 1000) {
+    let q = sb.from('solicitacoes_compra')
+      .select('id, pdv_id, usuario_id, observacao, data_entrega_desejada, enviada_compradora_em, pdvs(nome), '
+        + 'solicitacao_compra_itens(item_nome, item_unidade, quantidade_solicitada, quantidade_aprovada)')
+      .eq('status', 'aprovada')
+      .gte('enviada_compradora_em', desde)
+      .order('enviada_compradora_em', { ascending: false })
+      .range(de, de + 999);
+    if (aPartirDias) q = q.lt('enviada_compradora_em', ate);
+    const { data, error } = await q;
+    if (error) throw error;
+    solcs.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const faltam = [...new Set(solcs.map(s => s.usuario_id).filter(id => id && !state.cheg.autores[id]))];
+  if (faltam.length) {
+    const { data } = await sb.from('v_autores').select('id, nome').in('id', faltam);
+    (data || []).forEach(a => { state.cheg.autores[a.id] = a.nome; });
+  }
+  const linhas = [];
+  for (const s of solcs) {
+    for (const it of (s.solicitacao_compra_itens || [])) {
+      const qtd = it.quantidade_aprovada != null ? +it.quantidade_aprovada : +it.quantidade_solicitada;
+      if (!(qtd > 0)) continue;   // cortado pela Gestão
+      linhas.push({
+        item: it.item_nome, unidade: it.item_unidade || '', qtd,
+        para: s.pdv_id ? (s.pdvs?.nome || 'Cozinha') : 'Estoque',
+        quem: state.cheg.autores[s.usuario_id] || '—',
+        foraDoSistema: /^Pedido fora do sistema/.test(s.observacao || ''),
+        enviado: s.enviada_compradora_em, entrega: s.data_entrega_desejada,
+      });
+    }
+  }
+  return linhas;
+}
+
+async function renderChegando() {
+  const cont = document.getElementById('chegResultado');
+  const termo = (document.getElementById('chegBusca').value || '').trim();
+  if (!state.cheg.recentes) return;
+  if (termo.length < 2) { cont.innerHTML = '<div class="text-muted">Digite o nome do item.</div>'; return; }
+  const casa = l => itemCasaBusca(l.item, termo);
+  let achados = state.cheg.recentes.filter(casa);
+  let antigos = false;
+  if (!achados.length) {
+    if (!state.cheg.antigos) {
+      cont.innerHTML = '<div class="loading-text">Nada nos últimos 7 dias. Procurando nos anteriores...</div>';
+      try { state.cheg.antigos = await _chegCarregar(CHEG_ANTIGOS_DIAS, CHEG_DIAS); }
+      catch (e) { cont.innerHTML = `<div class="empty-text">Erro: ${escapeHtml(e.message || String(e))}</div>`; return; }
+      // A pessoa pode ter continuado digitando enquanto carregava
+      if ((document.getElementById('chegBusca').value || '').trim() !== termo) return renderChegando();
+    }
+    achados = state.cheg.antigos.filter(casa).slice(0, 15);
+    antigos = true;
+  }
+  if (!achados.length) {
+    cont.innerHTML = `<div class="empty-text">Nenhum pedido de "${escapeHtml(termo)}" enviado à compradora nos últimos ${CHEG_ANTIGOS_DIAS} dias.</div>`;
+    return;
+  }
+  const dia = iso => iso ? new Date(iso.length <= 10 ? iso + 'T12:00:00' : iso)
+    .toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—';
+  cont.innerHTML = (antigos
+      ? `<div class="aviso aviso-warn" style="margin-bottom:12px">Nada nos últimos 7 dias. Estes pedidos são de <b>mais de 7 dias</b>.</div>`
+      : '')
+    + `<div class="cheg-lista">${achados.map(l => `
+      <div class="cheg-linha">
+        <div class="cheg-item">${escapeHtml(l.item)}</div>
+        <div class="cheg-qtd">${fmtQtdCheg(l.qtd)} ${escapeHtml(l.unidade)}</div>
+        <div class="cheg-para">${escapeHtml(l.para)}</div>
+        <div class="cheg-info text-muted">${escapeHtml(l.quem)}${l.foraDoSistema ? ' · lançado pela Gestão' : ''}
+          · pedido ${dia(l.enviado)}${l.entrega ? ` · entrega ${dia(l.entrega)}` : ''}</div>
+      </div>`).join('')}</div>`;
+}
+
+function fmtQtdCheg(n) {
+  return Number.isInteger(n) ? String(n) : n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+}
+
 const tabTitles = {
+  chegando:     ['Pedidos chegando', 'O que foi pedido à compradora e para qual cozinha'],
   fila:         ['Requisições a Separar', ''],
   manual:       ['Criar Requisição', ''],
   historico:    ['Histórico', 'Requisições atendidas e compras da Comissaria'],
@@ -1540,6 +1671,7 @@ function goTab(aba, el) {
   atualizarCompraCartBar();
   if (aba === 'relatorios') setupRelatorios();
   if (aba === 'historico') setupHistorico();
+  if (aba === 'chegando') abrirTelaChegando();
   if (aba === 'checklist') carregarChecklist();
   if (aba === 'niveis') carregarNiveis();
   if (aba === 'divergencias') carregarDivergencias();
