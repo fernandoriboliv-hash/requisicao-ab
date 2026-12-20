@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PDV — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612161237">
+<link rel="stylesheet" href="style.css?v=202612201812">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612161237"></script>
+<script src="config.js?v=202612201812"></script>
 <style>
   /* Estilos específicos da PDV */
   .cat-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -17,9 +17,8 @@
     border: 1px solid var(--border-subtle);
     color: var(--muted);
     font-family: inherit;
-    font-size: 12px;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
+    font-size: 13px;
+    border-radius: 999px;
     cursor: pointer;
     transition: all 0.2s;
   }
@@ -38,9 +37,13 @@
      as variáveis e as regras comuns moram no style.css, para valer igual
      em todos os perfis. Aqui embaixo fica só o que é desta tela. */
 
+  /* Linha do catálogo (18/12/2026): nome · unidade · um "+" só. Tocou no
+     "+", o item entra na lista e o botão vira o seletor de quantidade.
+     Saiu a caixinha, o "1" já preenchido e o "Adicionar" — eram três
+     controles para um gesto. */
   .item-row {
     display: grid;
-    grid-template-columns: 22px 1fr auto auto;
+    grid-template-columns: 1fr auto auto;
     align-items: center;
     gap: 12px;
     background: var(--panel);
@@ -115,10 +118,9 @@
     background: rgba(184,150,62,0.08);
     border-left: 3px solid var(--gold);
     color: var(--gold);
-    font-family: 'Cormorant Garamond', 'Cambria', serif;
-    font-size: 16px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -152,13 +154,13 @@
   .item-row:not(.selected) .item-action.remove { display: none; }
   .qty-btn {
     width: 26px; height: 26px;
-    background: rgba(255,255,255,0.08);
+    background: rgba(var(--tint),0.08);
     border: none; color: var(--text);
     font-size: 16px; cursor: pointer;
   }
   .qty-input {
     width: 60px; text-align: center;
-    background: rgba(255,255,255,0.06);
+    background: rgba(var(--tint),0.06);
     border: 1px solid var(--border-subtle);
     color: var(--text); font-family: inherit; font-size: 14px;
     padding: 4px; outline: none;
@@ -178,7 +180,7 @@
   .item-row.selected .item-coment { display: block; }
   .item-coment input {
     width: 100%;
-    background: rgba(255,255,255,0.04);
+    background: rgba(var(--tint),0.04);
     border: 1px solid var(--border-subtle);
     color: var(--text);
     font-family: inherit;
@@ -259,6 +261,69 @@
   .card-acao.primaria .rot { font-size: 20px; }
   .card-acao:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
+  /* Botão "+" da linha do catálogo. Grande o bastante para luva e pressa. */
+  .item-add {
+    width: 44px; height: 40px; border-radius: 8px; cursor: pointer;
+    background: color-mix(in srgb, var(--proc) 14%, transparent);
+    border: 1px solid var(--proc); color: var(--proc);
+    font: inherit; font-size: 22px; line-height: 1; display: inline-flex;
+    align-items: center; justify-content: center;
+  }
+  .item-add:hover { background: color-mix(in srgb, var(--proc) 24%, transparent); }
+  .item-add:focus-visible { outline: 2px solid var(--proc); outline-offset: 2px; }
+  .item-row.selected { border-color: var(--proc); background: color-mix(in srgb, var(--proc) 7%, var(--panel)); }
+  .item-row.selected .item-qty-wrap { border: 1px solid var(--proc); border-radius: 8px; padding: 2px; }
+  .item-row.selected .qty-btn { color: var(--proc); border-radius: 6px; }
+  .item-row .item-name .forn { text-transform: none; letter-spacing: 0; border-radius: 4px; }
+
+  /* Entrega e observação dentro de "Sua lista" */
+  .cart-campos { display: grid; gap: 4px; padding: 12px 16px; border-top: 1px solid var(--border-subtle); }
+  .cart-campos[hidden] { display: none; }
+  .cart-campos .field-label { margin: 6px 0 0; }
+  .cart-aviso { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  /* ── Início (formato C, estudo de 16/10) ─────────────────── */
+  .ini-sauda { margin: 2px 0 16px; }
+  .ini-ola { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 500; color: var(--text); line-height: 1.15; }
+  .ini-data { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .ini-enviado {
+    display: flex; flex-direction: column; gap: 2px; max-width: 560px; margin-bottom: 14px;
+    padding: 14px 16px; border-radius: 8px; border: 1px solid var(--green);
+    background: color-mix(in srgb, var(--green) 10%, var(--surface));
+  }
+  .ini-enviado[hidden] { display: none; }
+  .ini-enviado b { color: var(--green); font-size: 15px; }
+  .ini-enviado span { font-size: 13px; color: var(--muted); }
+  .ini-repetir { display: flex; flex-direction: column; gap: 8px; }
+  .ini-rep {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 8px;
+    color: var(--text); font: inherit; font-size: 14px; padding: 13px 16px; min-height: 52px;
+  }
+  .ini-rep:hover { border-color: var(--proc-req); }
+  .ini-rep .ico { color: var(--muted); }
+  .ini-rep small { display: block; color: var(--muted); font-size: 12px; }
+  .ini-ped-tit { display: flex; justify-content: space-between; align-items: baseline; max-width: 560px; margin: 26px 0 8px; }
+  .ini-ped-tit h3 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .ini-ped-tit button { background: none; border: 0; color: var(--gold); font: inherit; font-size: 13px; cursor: pointer; }
+  .ini-pedidos { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
+  .ini-ped {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px;
+    background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 8px;
+    padding: 11px 14px; cursor: pointer; text-align: left; font: inherit; color: var(--text); width: 100%;
+  }
+  .ini-ped:hover { border-color: var(--muted2); }
+  .ini-ped .ip-tit { font-size: 14px; font-weight: 600; }
+  .ini-ped .ip-sub { font-size: 12px; color: var(--muted); grid-column: 1; }
+  .ini-ped .ip-st { grid-row: 1 / span 2; grid-column: 2; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .ini-ped[data-proc="req"] { border-left: 3px solid var(--proc-req); }
+  .ini-ped[data-proc="compra"] { border-left: 3px solid var(--proc-compra); }
+  .ip-st.st-espera { background: rgba(var(--tint), .07); color: var(--muted); }
+  .ip-st.st-anda   { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }
+  .ip-st.st-ok     { background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); }
+  .ip-st.st-pedido { background: color-mix(in srgb, var(--proc-compra) 16%, transparent); color: var(--gold); }
+  .ip-st.st-nao    { background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); }
+
   /* ── Barra inferior — só no celular ──────────────────────────
      No desktop a sidebar já resolve; no celular ela vira gaveta, que
      esconde justamente o que se usa o tempo todo. */
@@ -336,24 +401,25 @@
 
   /* Ajustes para celular (iPhone/Samsung) — foco em compra + requisição */
   @media (max-width: 480px) {
+    /* Nome em cima, unidade embaixo dele, e o "+" (ou o seletor) à direita
+       ocupando as duas linhas: o polegar acha o botão sempre no mesmo lugar. */
     .item-row {
-      grid-template-columns: 22px 1fr auto;
+      grid-template-columns: 1fr auto;
       grid-template-areas:
-        "check nome unit"
-        "check acts acts"
-        "coment coment coment";
-      row-gap: 6px; padding: 12px; gap: 8px;
+        "nome acts"
+        "unit acts"
+        "coment coment";
+      row-gap: 2px; padding: 10px 12px; column-gap: 10px;
     }
-    .item-row .item-check       { grid-area: check; }
-    .item-row .item-name        { grid-area: nome; font-size: 14px; }
-    .item-row .item-unit        { grid-area: unit; font-size: 11px; }
+    .item-row .item-name        { grid-area: nome; font-size: 15px; }
+    .item-row .item-unit        { grid-area: unit; font-size: 12px; flex-direction: row; justify-content: flex-start; min-width: 0; }
     .item-row .item-actions-cell{
       grid-area: acts;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px;
       flex-wrap: wrap;
     }
     .item-qty-wrap {
-      background: rgba(255,255,255,0.04);
+      background: rgba(var(--tint),0.04);
       padding: 4px; border: 1px solid var(--border-subtle);
     }
     .qty-btn { width: 34px; height: 34px; font-size: 18px; }
@@ -431,26 +497,30 @@
     <div class="sub">A&amp;B · <span id="pdvChip">PDV</span></div>
   </div>
   <div class="sidebar-nav">
-    <div class="nav-item" onclick="goTab('inicio',this)"><span class="nav-icon">⌂</span> Início</div>
-    <div class="nav-item" data-proc="compra" onclick="goTab('compra',this)"><span class="nav-icon">$</span> Solicitar Compra</div>
-    <div class="nav-item" data-proc="req" onclick="goTab('req',this)"><span class="nav-icon">↔</span> Requisição de Estoque</div>
+    <!-- Menu em grupos (18/12/2026). Mesma lista de antes, em outra ordem:
+         primeiro pedir, depois acompanhar, depois o resto da cozinha. -->
+    <div class="nav-item" onclick="goTab('inicio',this)"><span class="nav-icon" data-ico="home"></span> Início</div>
+    <div class="nav-sec">Pedir</div>
+    <div class="nav-item" data-proc="req" onclick="goTab('req',this)"><span class="nav-icon" data-ico="swap"></span> Requisição</div>
+    <div class="nav-item" data-proc="compra" onclick="goTab('compra',this)"><span class="nav-icon" data-ico="cart"></span> Solicitar compra</div>
     <div class="nav-item" onclick="goTab('favoritos',this)">
-      <span class="nav-icon">★</span> Favoritos
+      <span class="nav-icon" data-ico="star"></span> Favoritos
       <span class="nav-badge" id="badgeFavoritos"></span>
     </div>
     <div class="nav-item" onclick="goTab('rascunhos',this)">
-      <span class="nav-icon">✎</span> Rascunhos
+      <span class="nav-icon" data-ico="edit"></span> Rascunhos
       <span class="nav-badge" id="badgeRascunhos"></span>
     </div>
-    <div class="nav-item" onclick="goTab('fichas',this)"><span class="nav-icon">✎</span> Fichas Técnicas</div>
-    <div class="nav-item" onclick="goTab('descartes',this)"><span class="nav-icon">⊘</span> Descartes</div>
+    <div class="nav-item" onclick="goTab('historico',this)"><span class="nav-icon" data-ico="clock"></span> Meus pedidos</div>
+    <div class="nav-sec">Cozinha</div>
+    <div class="nav-item" onclick="goTab('fichas',this)"><span class="nav-icon" data-ico="ficha"></span> Fichas técnicas</div>
+    <div class="nav-item" onclick="goTab('descartes',this)"><span class="nav-icon" data-ico="trash"></span> Descarte</div>
     <div class="nav-item" id="navSeguranca" onclick="goTab('seguranca',this)">
-      <span class="nav-icon">❄</span> Segurança dos alimentos
+      <span class="nav-icon" data-ico="thermo"></span> Temperatura
       <span class="nav-badge" id="badgeSeguranca"></span>
     </div>
-    <div class="nav-item" id="navInventario" onclick="goTab('inventario',this)" style="display:none"><span class="nav-icon">▦</span> Inventário</div>
-    <div class="nav-item" onclick="goTab('historico',this)"><span class="nav-icon">⏱</span> Histórico</div>
-    <div class="nav-item" onclick="goTab('relatorios',this)"><span class="nav-icon">▣</span> Relatórios</div>
+    <div class="nav-item" id="navInventario" onclick="goTab('inventario',this)" style="display:none"><span class="nav-icon" data-ico="clipboard"></span> Inventário</div>
+    <div class="nav-item" onclick="goTab('relatorios',this)"><span class="nav-icon" data-ico="chart"></span> Relatórios</div>
   </div>
   <div class="sidebar-foot">
     <div class="name" id="userName">—</div>
@@ -478,44 +548,45 @@
        menos usa: ele entrava para pedir à Comissaria e caía na tela de
        pedir ao fornecedor. -->
   <div class="tab-content active" id="tab-inicio">
+    <!-- Formato C (estudo de 16/10): requisição em destaque, repetir um
+         favorito com um toque e os pedidos do dia com a situação. Depois de
+         enviar, o sistema volta para cá e o pedido aparece no topo — não
+         precisa ir ao histórico para saber se chegou. -->
+    <div class="ini-sauda">
+      <div class="ini-ola" id="iniOla">Olá</div>
+      <div class="ini-data" id="iniData"></div>
+    </div>
     <div class="aviso aviso-error" id="avisoTemperatura" style="display:none;cursor:pointer" onclick="switchAba('seguranca')"></div>
+    <div class="ini-enviado" id="iniEnviado" hidden></div>
     <div class="inicio-cards">
       <button class="card-acao primaria" data-proc="req" onclick="switchAba('req')">
-        <span class="glifo">▤</span>
+        <span class="glifo" data-ico="swap"></span>
         <span class="txt">
-          <span class="rot">Fazer Requisição</span>
-          <span class="desc">Pedir itens do estoque</span>
+          <span class="rot">Fazer requisição</span>
+          <span class="desc">Pedir itens da Comissaria</span>
         </span>
       </button>
+      <div class="ini-repetir" id="iniRepetir"></div>
       <button class="card-acao" data-proc="compra" onclick="switchAba('compra')">
-        <span class="glifo">$</span>
+        <span class="glifo" data-ico="cart"></span>
         <span class="txt">
-          <span class="rot">Solicitar Compra</span>
+          <span class="rot">Solicitar compra</span>
           <span class="desc">Item que a Comissaria não tem</span>
         </span>
       </button>
-      <button class="card-acao" id="cardFavoritos" onclick="switchAba('favoritos')" style="display:none">
-        <span class="glifo">★</span>
-        <span class="txt">
-          <span class="rot">Favoritos</span>
-          <span class="desc" id="cardFavoritosDesc">Pedidos que se repetem</span>
-        </span>
-      </button>
-      <button class="card-acao" onclick="switchAba('historico')">
-        <span class="glifo">⏱</span>
-        <span class="txt">
-          <span class="rot">Meu Histórico</span>
-          <span class="desc">O que este PDV já pediu</span>
-        </span>
-      </button>
       <button class="card-acao" id="cardRascunhos" onclick="switchAba('rascunhos')" style="display:none">
-        <span class="glifo">✎</span>
+        <span class="glifo" data-ico="edit"></span>
         <span class="txt">
           <span class="rot">Rascunhos <span id="cardRascunhosQtd"></span></span>
-          <span class="desc">Pedidos começados e não enviados</span>
+          <span class="desc">Compras começadas e não enviadas</span>
         </span>
       </button>
     </div>
+    <div class="ini-ped-tit">
+      <h3>Seus pedidos</h3>
+      <button type="button" onclick="switchAba('historico')">Ver todos</button>
+    </div>
+    <div class="ini-pedidos" id="iniPedidos"><div class="loading-text">Carregando...</div></div>
   </div>
 
   <!-- ========================================================== -->
@@ -527,16 +598,9 @@
       <span id="avisoCorteTxt">Carregando regra de corte...</span>
     </div>
 
-    <div class="form-row col2">
-      <div class="field">
-        <label class="field-label">Data de Entrega Desejada</label>
-        <input class="input" type="date" id="compra-data-entrega" onchange="atualizarAvisoCorte()">
-      </div>
-      <div class="field">
-        <label class="field-label">Observação Geral (opcional)</label>
-        <input class="input" id="compra-obs" placeholder="Algum detalhe sobre este pedido...">
-      </div>
-    </div>
+    <!-- Data de entrega e observação moraram aqui até 18/12; agora ficam em
+         "Sua lista", junto do botão de enviar (estudo de 13/11): a busca
+         vira a primeira coisa da tela. -->
 
     <!-- Categorias -->
     <div class="search-wrap">
@@ -597,21 +661,6 @@
   <!-- ABA REQUISIÇÃO — Processo 2                                -->
   <!-- ========================================================== -->
   <div class="tab-content" id="tab-req">
-
-    <div class="aviso aviso-info" id="req-aviso">
-      <span>Requisição de Estoque — sem corte de horário. Cada cozinha solicita conforme sua necessidade.</span>
-    </div>
-
-    <div class="form-row col2">
-      <div class="field">
-        <label class="field-label">Data de Entrega Desejada</label>
-        <input class="input" type="date" id="req-data-entrega">
-      </div>
-      <div class="field">
-        <label class="field-label">Observação Geral (opcional)</label>
-        <input class="input" id="req-obs" placeholder="Algum detalhe...">
-      </div>
-    </div>
 
     <div class="search-wrap">
       <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -801,6 +850,21 @@
   <div class="cart-sidebar-body" id="cartSidebarBody">
     <div class="cart-sidebar-empty">Adicione itens do catálogo à esquerda.</div>
   </div>
+  <!-- Entrega e observação, uma dupla por processo; atualizarCarrinho()
+       mostra a da aba aberta. Os ids são os mesmos de antes. -->
+  <div class="cart-campos" id="camposReq">
+    <label class="field-label" for="req-data-entrega">Entregar</label>
+    <input class="input" type="date" id="req-data-entrega">
+    <label class="field-label" for="req-obs">Observação</label>
+    <input class="input" id="req-obs" placeholder="Opcional">
+  </div>
+  <div class="cart-campos" id="camposCompra" hidden>
+    <label class="field-label" for="compra-data-entrega">Entrega desejada</label>
+    <input class="input" type="date" id="compra-data-entrega" onchange="atualizarAvisoCorte(); atualizarAvisoCorteLista()">
+    <div class="cart-aviso" id="avisoCorteLista"></div>
+    <label class="field-label" for="compra-obs">Observação</label>
+    <input class="input" id="compra-obs" placeholder="Opcional">
+  </div>
   <div class="cart-sidebar-foot">
     <button class="btn btn-secondary" id="btn-favorito" onclick="abrirSalvarFavorito()" disabled>★ Salvar como favorito</button>
     <button class="btn btn-secondary" id="btn-rascunho" onclick="salvarRascunho()" style="display:none">Salvar Rascunho</button>
@@ -854,10 +918,14 @@
      <script> de propósito: o init chama switchAba() e precisa encontrar estes
      botões no DOM, senão a barra nunca acende. -->
 <nav class="bottom-nav" id="bottomNav" aria-label="Navegação principal">
-  <button onclick="switchAba('inicio')"    data-aba="inicio"><span class="bn-ico">⌂</span>Início</button>
-  <button onclick="switchAba('req')"       data-aba="req"><span class="bn-ico">▤</span>Requisição<span class="bn-badge" id="bnBadgeReq" style="display:none"></span></button>
-  <button onclick="switchAba('compra')"    data-aba="compra"><span class="bn-ico">$</span>Compra<span class="bn-badge" id="bnBadgeCompra" style="display:none"></span></button>
-  <button onclick="switchAba('historico')" data-aba="historico"><span class="bn-ico">⏱</span>Histórico</button>
+  <!-- Início · Requisição · Compra · Fichas · Mais (decisão de 16/10: a
+       cozinha precisa das fichas a um toque). "Mais" abre o menu inteiro,
+       onde ficam Meus pedidos, Favoritos, Descarte, Temperatura e o tema. -->
+  <button onclick="switchAba('inicio')"    data-aba="inicio"><span class="bn-ico" data-ico="home"></span>Início</button>
+  <button onclick="switchAba('req')"       data-aba="req"><span class="bn-ico" data-ico="swap"></span>Requisição<span class="bn-badge" id="bnBadgeReq" style="display:none"></span></button>
+  <button onclick="switchAba('compra')"    data-aba="compra"><span class="bn-ico" data-ico="cart"></span>Compra<span class="bn-badge" id="bnBadgeCompra" style="display:none"></span></button>
+  <button onclick="switchAba('fichas')"    data-aba="fichas"><span class="bn-ico" data-ico="ficha"></span>Fichas</button>
+  <button onclick="toggleSidebar()"        data-aba="mais"><span class="bn-ico" data-ico="mais"></span>Mais</button>
 </nav>
 
 <script>
@@ -989,7 +1057,11 @@ window.addEventListener('load', async () => {
   switchAba('inicio');
 });
 
-function isoDate(d) { return d.toISOString().split('T')[0]; }
+// Data LOCAL. toISOString() devolve a data de Londres: das 21h em diante
+// a tela já mostrava o dia seguinte como 'hoje'.
+function isoDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 
 // O bar pede hortifruti e mais os itens liberados um a um pelo gerente
 // (itens.bar_pode, migration 90). Vale na requisicao e na compra.
@@ -1086,27 +1158,60 @@ function renderItemRow(item, aba) {
             : 'Voltar a pedir por ' + rotuloPacote(item)}"
           >por ${escapeHtml(pacote ? rotuloPacote(item) : unidadePeso(item))} ⇄</button>`
     : '';
+  const nome = aba === 'req' ? nomeExibicao(item) : item.nome;
+  // Fornecedor só aparece quando há dois itens de nome igual: é aí que ele
+  // diz qual pedir (decisão de 16/10). Nos outros, era informação de compra
+  // na tela de quem não compra.
+  const forn = item.fornecedor_principal && nomeRepetido(aba, nome)
+    ? `<span class="forn">${escapeHtml(item.fornecedor_principal)}</span>` : '';
+  const acao = sel
+    ? `<div class="item-qty-wrap">
+          <button class="qty-btn" onclick="menosQtd('${aba}','${item.id}')" aria-label="Diminuir ou tirar ${escapeHtml(nome)}">−</button>
+          <input class="qty-input" type="text" inputmode="${modoTeclado(unidadeComoPedido(aba, item), pacote)}" value="${qty}" onchange="setQty('${aba}','${item.id}',this.value)" oninput="atualizarEstimativa('${aba}','${item.id}',this.value)" onclick="this.select()" aria-label="Quantidade de ${escapeHtml(nome)}">
+          <button class="qty-btn" onclick="changeQty('${aba}','${item.id}',1)" aria-label="Aumentar ${escapeHtml(nome)}">+</button>
+        </div>
+        ${estimativa}`
+    : `<button class="item-add" onclick="adicionarItem('${aba}','${item.id}')" aria-label="Adicionar ${escapeHtml(nome)}">+</button>`;
   return `
     <div class="item-row ${sel ? 'selected' : ''}" id="row-${aba}-${item.id}">
-      <div class="item-check alvo-toggle" onclick="toggleItem('${aba}','${item.id}')">${sel ? '✓' : ''}</div>
-      <div class="item-name alvo-toggle" onclick="toggleItem('${aba}','${item.id}')">${escapeHtml(aba === 'req' ? nomeExibicao(item) : item.nome)}${estoqueBadge}${item.fornecedor_principal ? `<span class="forn">${escapeHtml(item.fornecedor_principal)}</span>` : ''}</div>
+      <div class="item-name alvo-toggle" onclick="toggleItem('${aba}','${item.id}')">${escapeHtml(nome)}${estoqueBadge}${forn}</div>
       <div class="item-unit">${escapeHtml(pacote ? rotuloPacote(item) : (ehPacote(item) ? unidadePeso(item) : item.unidade))}${troca}
         <button class="hist-badge" onclick="event.stopPropagation();abrirUltimosPedidos('${aba}','${item.id}')"
-                title="Ver os 3 últimos pedidos deste item">⏱</button></div>
-      <div class="item-actions-cell">
-        <div class="item-qty-wrap">
-          <button class="qty-btn" onclick="changeQty('${aba}','${item.id}',-1)">−</button>
-          <input class="qty-input" type="text" inputmode="${modoTeclado(unidadeComoPedido(aba, item), pacote)}" value="${qty}" onchange="setQty('${aba}','${item.id}',this.value)" oninput="atualizarEstimativa('${aba}','${item.id}',this.value)" onclick="this.select()">
-          <button class="qty-btn" onclick="changeQty('${aba}','${item.id}',1)">+</button>
-        </div>
-        ${estimativa}
-        <button class="item-action add" onclick="adicionarItem('${aba}','${item.id}')">+ Adicionar</button>
-        <button class="item-action remove" onclick="removerItem('${aba}','${item.id}')">Remover</button>
-      </div>
+                title="Ver os 3 últimos pedidos deste item" aria-label="Últimos pedidos deste item">${icone('clock', 14)}</button></div>
+      <div class="item-actions-cell">${acao}</div>
       <div class="item-coment">
         <input placeholder="Comentário sobre este item (opcional)..." value="${escapeHtml(com)}" onchange="setComentario('${aba}','${item.id}',this.value)">
       </div>
     </div>`;
+}
+
+// Nomes que aparecem em mais de um item da aba (ex.: dois "Iogurte natural"
+// de marcas diferentes). Recalcula só quando o catálogo muda de tamanho.
+const _nomesRep = {};
+function nomeRepetido(aba, nome) {
+  const c = _nomesRep[aba];
+  if (!c || c.n !== state.catalogo.length) {
+    const conta = {};
+    state.catalogo
+      .filter(i => (aba !== 'req' || ehDeRequisicao(i)) && (aba !== 'compra' || ehCompravel(i)))
+      .forEach(i => {
+        const k = normalizarBusca(aba === 'req' ? nomeExibicao(i) : i.nome);
+        conta[k] = (conta[k] || 0) + 1;
+      });
+    _nomesRep[aba] = { n: state.catalogo.length, set: new Set(Object.keys(conta).filter(k => conta[k] > 1)) };
+  }
+  return _nomesRep[aba].set.has(normalizarBusca(nome));
+}
+
+// O "−" no mínimo tira o item da lista: é o mesmo gesto de diminuir, e
+// evita um botão "Remover" ao lado.
+function menosQtd(aba, itemId) {
+  const sel = state.selecionados[aba][itemId];
+  if (!sel) return;
+  const inteiro = pedidoEmPacote(aba, sel.item) || !unidadeFracionavel(unidadeComoPedido(aba, sel.item));
+  const minimo = inteiro ? 1 : 0.1;
+  if (Number(sel.qty) <= minimo + 1e-9) { removerItem(aba, itemId); return; }
+  changeQty(aba, itemId, -1);
 }
 
 function renderItens(aba) {
@@ -1522,22 +1627,34 @@ function atualizarCarrinho() {
   document.getElementById('cartFabBadge').textContent = total;
   atualizarBadgesBarra();
 
+  // Entrega e observação da aba aberta (moram em "Sua lista")
+  document.getElementById('camposReq').hidden = aba !== 'req';
+  document.getElementById('camposCompra').hidden = aba !== 'compra';
+
   // Atualiza aviso de corte (considera prazo dos itens agora no carrinho)
-  if (aba === 'compra') atualizarAvisoCorte();
+  if (aba === 'compra') { atualizarAvisoCorte(); atualizarAvisoCorteLista(); }
+}
+
+// A mesma frase do aviso de corte, repetida embaixo da data de entrega,
+// que agora fica na lista: quem muda a data vê na hora em que lista entra.
+function atualizarAvisoCorteLista() {
+  const el = document.getElementById('avisoCorteLista');
+  const txt = document.getElementById('avisoCorteTxt');
+  if (el && txt) el.textContent = txt.textContent;
 }
 
 const tabTitles = {
   inventario:  ['Inventário', 'Contagem do mês, item por item'],
   inicio:     ['Início', 'O que você quer fazer?'],
-  compra:     ['Solicitar Compra', 'Pedido para compra externa (aprovação da Gestão)'],
-  req:        ['Requisição de Estoque', 'Pedido de itens do estoque interno — sem aprovação'],
+  compra:     ['Solicitar compra', 'Pedido para compra externa (aprovação da Gestão)'],
+  req:        ['Requisição', 'Pedido de itens do estoque interno — sem aprovação'],
   favoritos:  ['Favoritos', 'Pedidos que se repetem — abra, confira e envie'],
   rascunhos:  ['Rascunhos', 'Solicitações salvas pra continuar depois'],
-  historico:  ['Histórico', 'Tudo o que o seu PDV já pediu'],
+  historico:  ['Meus pedidos', 'Tudo o que a sua cozinha já pediu'],
   relatorios: ['Relatórios', 'Aquisições finalizadas do seu PDV'],
-  fichas:     ['Fichas Técnicas', 'Receitas da sua cozinha'],
-  descartes:  ['Descartes', 'O que foi descartado na sua cozinha'],
-  seguranca:  ['Segurança dos alimentos', 'Temperatura dos equipamentos e inspeções'],
+  fichas:     ['Fichas técnicas', 'Receitas da sua cozinha'],
+  descartes:  ['Descarte', 'O que foi descartado na sua cozinha'],
+  seguranca:  ['Temperatura', 'Temperatura dos equipamentos e inspeções'],
 };
 
 function toggleSidebar() {
@@ -1605,7 +1722,7 @@ function goTab(aba, el) {
   if (aba === 'rascunhos') carregarRascunhos();
   if (aba === 'favoritos') carregarFavoritos();
   if (aba === 'historico') setupHistoricoTab();
-  if (aba === 'inicio') atualizarCardRascunhos();
+  if (aba === 'inicio') { atualizarCardRascunhos(); renderInicio(); }
   if (aba === 'fichas') abrirTelaFichas();
   if (aba === 'descartes') abrirTelaDescartes();
   if (aba === 'inventario') abrirTelaInventario();
@@ -1661,6 +1778,102 @@ function atualizarCardRascunhos() {
   const qtd = document.getElementById('cardRascunhosQtd');
   if (qtd) qtd.textContent = n ? '(' + n + ')' : '';
 }
+// =====================================================================
+// INÍCIO — saudação, repetir favorito e "Seus pedidos"
+// =====================================================================
+function renderInicio() {
+  const h = new Date().getHours();
+  const ola = document.getElementById('iniOla');
+  if (ola) ola.textContent = h < 12 ? 'Bom dia' : (h < 18 ? 'Boa tarde' : 'Boa noite');
+  const dt = document.getElementById('iniData');
+  if (dt) dt.textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+    + (state.pdvNome ? ' · ' + state.pdvNome : '');
+
+  // Aviso do último envio: fica 15 minutos, que é o tempo de conferir.
+  const env = document.getElementById('iniEnviado');
+  if (env) {
+    const u = state.ultimoEnvio;
+    const vale = u && (Date.now() - u.em) < 15 * 60 * 1000;
+    env.hidden = !vale;
+    if (vale) env.innerHTML = `<b>${escapeHtml(u.tit)}</b><span>${escapeHtml(u.sub)}</span>`;
+  }
+  renderIniRepetir();
+  renderIniPedidos();
+}
+
+function renderIniRepetir() {
+  const cx = document.getElementById('iniRepetir');
+  if (!cx) return;
+  const favs = (state.favoritos || []).slice(0, 2);
+  cx.innerHTML = favs.map(m => {
+    const n = (m.modelo_itens || []).length;
+    return `<button class="ini-rep" onclick="abrirFavorito('${m.id}')">
+      ${icone('star', 18)}
+      <span>Repetir: ${escapeHtml(m.nome)}
+        <small>${m.tipo === 'compra' ? 'compra' : 'requisição'} · ${n} ${n === 1 ? 'item' : 'itens'}</small></span>
+    </button>`;
+  }).join('');
+}
+
+function _quandoEnviado(iso) {
+  const d = new Date(iso);
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const ontem = new Date(hoje); ontem.setDate(ontem.getDate() - 1);
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (d >= hoje) return 'enviada hoje ' + hora;
+  if (d >= ontem) return 'enviada ontem ' + hora;
+  return 'enviada ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+function _ddmm(iso) {
+  if (!iso) return '';
+  const [, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}/${m}`;
+}
+// Situação em palavras. Da compra, a cozinha vê só a situação e a data da
+// lista em que entrou ("Pedido em DD/MM") — sem valor nem fornecedor.
+function _situacaoPedido(p) {
+  if (p._tipo === 'compra') {
+    if (p.status === 'enviada')   return ['Aguardando aprovação', 'st-espera'];
+    if (p.status === 'rejeitada') return ['Não aprovada', 'st-nao'];
+    if (p.status === 'entregue')  return ['Entregue', 'st-ok'];
+    if (p.status === 'aprovada')  return p.enviada_compradora_em
+      ? ['Pedido em ' + _ddmm(p.data_competencia), 'st-pedido'] : ['Aprovada', 'st-anda'];
+    return [p.status, 'st-espera'];
+  }
+  if (p.status === 'enviado')   return ['Aguardando', 'st-espera'];
+  if (p.status === 'separacao') return ['Em separação', 'st-anda'];
+  if (p.status === 'entregue')  return [p.entregue_em
+    ? 'Entregue ' + new Date(p.entregue_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    : 'Entregue', 'st-ok'];
+  if (p.status === 'cancelada') return ['Cancelada', 'st-nao'];
+  return [p.status, 'st-espera'];
+}
+
+function renderIniPedidos() {
+  const cx = document.getElementById('iniPedidos');
+  if (!cx) return;
+  const limite = Date.now() - 7 * 864e5;
+  const todos = [
+    ...(state.historico.req || []).map(r => ({ ...r, _tipo: 'req', _n: (r.requisicao_itens || []).length })),
+    ...(state.historico.compra || []).map(s => ({ ...s, _tipo: 'compra', _n: (s.solicitacao_compra_itens || []).length })),
+  ].filter(p => new Date(p.created_at).getTime() >= limite)
+   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+   .slice(0, 6);
+  if (!todos.length) {
+    cx.innerHTML = '<div class="empty-text">Nenhum pedido nos últimos 7 dias.</div>';
+    return;
+  }
+  cx.innerHTML = todos.map(p => {
+    const [st, cls] = _situacaoPedido(p);
+    const abrir = p._tipo === 'req' ? `verRequisicaoInterna(sb,'${p.id}')` : `verSolicitacaoCompra(sb,'${p.id}')`;
+    return `<button class="ini-ped" data-proc="${p._tipo}" onclick="${abrir}">
+      <span class="ip-tit">${p._tipo === 'req' ? 'Requisição' : 'Compra'} · ${p._n} ${p._n === 1 ? 'item' : 'itens'}</span>
+      <span class="ip-st ${cls}">${escapeHtml(st)}</span>
+      <span class="ip-sub">${_quandoEnviado(p.created_at)}</span>
+    </button>`;
+  }).join('');
+}
+
 // Compat: manter switchAba como alias pra chamadas internas (ex: novoPedido, load inicial).
 // Acha o item de menu pelo próprio onclick em vez de por índice fixo — o índice
 // quebrava calado toda vez que uma aba nova entrava no meio.
@@ -1902,6 +2115,8 @@ async function confirmarEnvio() {
   state.enviando = true;
 
   const aba = state.abaAtual;
+  // Quantos itens saíram: o carrinho é zerado antes do aviso de envio.
+  state._nEnvio = Object.keys(state.selecionados[aba] || {}).length + (state.livres[aba] || []).length;
   const btn = document.getElementById('btn-confirmar');
   btn.disabled = true; btn.textContent = 'Enviando...';
   try {
@@ -2108,17 +2323,25 @@ function destinoDoCarrinho(aba) {
   return horti ? (outros ? 'ambos' : 'compras') : 'comissaria';
 }
 
+// Depois de enviar, volta para o Início com um aviso verde e o pedido no
+// topo de "Seus pedidos" (estudo de 13/11). Antes abria uma janela com o
+// número do pedido e um botão "Novo Pedido", e a pessoa tinha que ir ao
+// histórico para ver a situação.
 function mostrarSucesso(id, aba, competencia, destino) {
-  const numStr = '#' + String(id).slice(0, 8);
-  document.getElementById('sucessoNum').textContent = numStr;
-  document.getElementById('sucessoSub').textContent =
+  const n = state._nEnvio || 0;
+  const sub =
       aba === 'compra'    ? (Array.isArray(competencia) && competencia.length > 1
           ? `O hortifruti entra na lista de ${ptDate(competencia[0])}; o restante, na de ${ptDate(competencia[1])}.`
-          : `Solicitação de compra entra na lista de ${ptDate([].concat(competencia)[0])}.`)
+          : `Entra na lista de ${ptDate([].concat(competencia)[0])}.`)
     : destino === 'compras' ? 'Hortifruti você retira na câmara — não passa pela Comissaria.'
     : destino === 'ambos'   ? 'A Comissaria separa o que não é hortifruti. O hortifruti você retira na câmara.'
-    :                         'Requisição enviada para a Comissaria.';
-  abrirModal('sucessoModal');
+    :                         'A Comissaria já vê na fila.';
+  state.ultimoEnvio = {
+    tit: `${aba === 'compra' ? 'Solicitação de compra enviada' : 'Requisição enviada'} · ${n} ${n === 1 ? 'item' : 'itens'}`,
+    sub, em: Date.now(),
+  };
+  switchAba('inicio');
+  Promise.all([carregarHistorico('req'), carregarHistorico('compra')]).then(renderInicio);
 }
 
 function novoPedido() {
@@ -2249,6 +2472,7 @@ async function carregarFavoritos() {
       : `${state.favoritos.length} pedidos salvos para repetir`;
   }
   renderFavoritos();
+  renderIniRepetir();
 }
 
 function setTipoFav(tipo) {
@@ -2708,8 +2932,20 @@ function renderHistoricoCompra() {
       <div class="resumo">${resumo}${mais ? `<span class="text-muted">${mais}</span>` : ''}</div>
       ${s.observacao ? `<div class="obs">💬 ${escapeHtml(s.observacao)}</div>` : ''}
       ${s.motivo_rejeicao ? `<div class="motivo">Motivo da rejeição: ${escapeHtml(s.motivo_rejeicao)}</div>` : ''}
+      ${_ajustesGestao(itens)}
     </div>`;
   }).join('');
+}
+
+// O que a Gestão mudou ao aprovar ou ao fechar a lista (quantidade_aprovada).
+function _ajustesGestao(itens) {
+  const mud = itens.filter(i => i.quantidade_aprovada != null
+    && Math.abs(parseFloat(i.quantidade_aprovada) - parseFloat(i.quantidade_solicitada)) > 0.0005);
+  if (!mud.length) return '';
+  const n = v => parseFloat(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  return '<div class="obs">Ajustado pela Gestão: ' + mud.map(i => escapeHtml(i.item_nome) + ' '
+    + (parseFloat(i.quantidade_aprovada) === 0 ? 'tirado' : n(i.quantidade_solicitada) + ' → ' + n(i.quantidade_aprovada)
+      + (i.item_unidade ? ' ' + escapeHtml(i.item_unidade) : ''))).join(' · ') + '</div>';
 }
 
 function renderHistoricoReq() {

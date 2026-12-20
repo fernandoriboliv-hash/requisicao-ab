@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestão de Cozinhas e Compras — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612161237">
+<link rel="stylesheet" href="style.css?v=202612201812">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612161237"></script>
+<script src="config.js?v=202612201812"></script>
 <style>
   body { display: flex; }
+  /* Sem min-width:0 uma tabela larga empurrava a tela inteira para 600px no celular. */
+  .main-with-sidebar { min-width: 0; }
+  #saidaEstoque, #reqsContainer, #comprasContainer { overflow-x: auto; }
   .pend-card {
     background: var(--panel);
     border: 1px solid var(--border-subtle);
@@ -24,6 +27,43 @@
     cursor: pointer;
   }
   .pend-detail { display: none; padding: 14px 20px; border-top: 1px solid var(--border-subtle); }
+  .ap-resumo { padding: 0 18px 10px; font-size: 13px; color: var(--muted); line-height: 1.5; cursor: pointer; }
+  .ap-resumo b { color: var(--text); font-weight: 600; }
+  .ap-acoes { display: flex; gap: 8px; padding: 0 18px 14px; }
+  .ap-acoes .btn { flex: 0 0 auto; }
+  .ap-qtd { white-space: nowrap; }
+  .ap-in { width: 78px; padding: 5px 6px; text-align: right; font-variant-numeric: tabular-nums; display: inline-block; }
+  .ap-pediu { display: block; font-size: 11px; color: var(--orange); margin-top: 2px; }
+  .ap-tirar { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; margin-left: 6px; }
+  tr.ap-tirado td { opacity: .5; }
+  tr.ap-tirado .ap-tirar { opacity: 1; color: var(--gold); }
+  /* Pedido do dia: duas colunas só em tela larga; abaixo disso, abas. */
+  #tab-pedido .pd-abas { margin: 16px 24px 0; }
+  #tab-pedido .pd-grid > .pd-col { display: none; }
+  #tab-pedido .pd-grid[data-pd="fila"]  > .pd-fila,
+  #tab-pedido .pd-grid[data-pd="lista"] > .pd-lista { display: block; }
+  @media (min-width: 1280px) {
+    #tab-pedido .pd-abas { display: none; }
+    #tab-pedido .pd-grid { display: grid; grid-template-columns: minmax(360px, 2fr) 3fr; align-items: start; }
+    #tab-pedido .pd-grid > .pd-col { display: block; min-width: 0; }
+    #tab-pedido .pd-fila { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; border-right: 1px solid var(--border-subtle); }
+    #tab-pedido .pd-fila .pend-head { grid-template-columns: auto 1fr auto; }
+    #tab-pedido .pd-fila .section-title { flex-wrap: wrap; gap: 8px; }
+    #tab-pedido .pd-fila .pend-head { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    #tab-pedido .pd-fila .pend-head .chevron { margin-left: auto; }
+    #tab-pedido .pd-fila .pend-head > span:nth-child(3),
+    #tab-pedido .pd-fila .pend-head > span:nth-child(4) { display: none; }
+  }
+  @media (max-width: 760px) {
+    .pend-head { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 12px 14px; }
+    .pend-head > span:nth-child(2) { order: -1; flex: 1 1 100%; font-size: 16px !important; }
+    .pend-head .chevron { margin-left: auto; }
+    .ap-resumo, .ap-acoes { padding-left: 14px; padding-right: 14px; }
+    .ap-acoes .btn { flex: 1 1 0; }
+    #tab-pedido .pd-abas { margin: 12px 16px 0; display: flex; }
+    #tab-pedido .pd-abas button { flex: 1; }
+    #dateBadge { display: none; }
+  }
   .pend-detail.open { display: block; }
   .chevron { color: var(--muted2); transition: transform 0.2s; }
   .chevron.open { transform: rotate(180deg); }
@@ -44,7 +84,7 @@
     align-items: center;
     gap: 12px;
     padding: 8px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
+    border-bottom: 1px solid rgba(var(--tint),0.04);
     font-size: 13px;
   }
   .lista-item-row:last-child { border-bottom: none; }
@@ -95,7 +135,7 @@
     padding: 12px 18px; display: flex; align-items: center; gap: 12px;
     cursor: pointer;
   }
-  .add-panel-head:hover { background: rgba(255,255,255,0.02); }
+  .add-panel-head:hover { background: rgba(var(--tint),0.02); }
   .add-panel-title { flex: 1; font-size: 13px; color: var(--gold); letter-spacing: 0.5px; }
   .add-panel-chev { color: var(--muted2); transition: transform 0.2s; }
   .add-panel-chev.open { transform: rotate(180deg); }
@@ -176,11 +216,11 @@
   .add-item-unit { font-size: 11px; color: var(--muted); width: 45px; text-align: center; }
   .add-item-qty-wrap { display: flex; align-items: center; gap: 6px; }
   .add-qty-btn {
-    width: 24px; height: 24px; background: rgba(255,255,255,0.08);
+    width: 24px; height: 24px; background: rgba(var(--tint),0.08);
     border: none; color: var(--text); font-size: 14px; cursor: pointer;
   }
   .add-qty-input {
-    width: 55px; text-align: center; background: rgba(255,255,255,0.06);
+    width: 55px; text-align: center; background: rgba(var(--tint),0.06);
     border: 1px solid var(--border-subtle); color: var(--text);
     font-family: inherit; font-size: 13px; padding: 3px; outline: none;
   }
@@ -215,53 +255,44 @@
     <div class="sub">A&amp;B · Gestão de Cozinhas e Compras</div>
   </div>
   <div class="sidebar-nav">
-    <div class="nav-item active" onclick="goTab('dashboard',this)"><span class="nav-icon">◈</span> Dashboard</div>
-    <div class="nav-item" onclick="goTab('aprovacao',this)">
-      <span class="nav-icon">⚖</span> Fila de Aprovação
+    <div class="nav-item active" onclick="goTab('dashboard',this)"><span class="nav-icon" data-ico="home"></span> Início</div>
+
+    <div class="nav-sec">Compras</div>
+    <div class="nav-item" data-proc="compra" onclick="goTab('pedido',this)">
+      <span class="nav-icon" data-ico="check"></span> Pedido do dia
       <span class="nav-badge" id="badgeAprovacao"></span>
     </div>
-    <div class="nav-item" onclick="goTab('lista',this)"><span class="nav-icon">📋</span> Lista do Dia</div>
+    <div class="nav-item" onclick="goTab('camara',this)"><span class="nav-icon" data-ico="clipboard"></span> Contagem da câmara</div>
+    <div class="nav-item" data-proc="compra" onclick="goTab('compras',this)"><span class="nav-icon" data-ico="cart"></span> Solicitações de compra</div>
+    <!-- Pedidos à Compradora: escondido até a Gestão passar a enviar pelo sistema (16/12/2026) -->
+    <!-- <div class="nav-item" data-proc="compra" onclick="goTab('pedidosHist',this)"><span class="nav-icon" data-ico="mail"></span> Pedidos enviados</div> -->
 
-    <div class="nav-group" id="grp-estoque">
-      <div class="nav-group-head" onclick="toggleNavGroup(this)">
-        <span class="nav-icon">◐</span> Estoque
-        <span class="chev">▸</span>
-      </div>
-      <div class="nav-group-items">
-        <div class="nav-item" data-proc="req" onclick="goTab('reqCreate',this)"><span class="nav-icon">＋</span> Solicitar Requisição</div>
-        <div class="nav-item" onclick="goTab('niveis',this)"><span class="nav-icon">◐</span> Consultar Estoque</div>
-        <div class="nav-item" onclick="goTab('divergencias',this)">
-          <span class="nav-icon">△</span> Divergências
-          <span class="nav-badge" id="badgeDivergencias"></span>
-        </div>
-      </div>
+    <div class="nav-sec">Requisições</div>
+    <div class="nav-item" data-proc="req" onclick="goTab('requisicoes',this)"><span class="nav-icon" data-ico="swap"></span> Requisições</div>
+    <div class="nav-item" data-proc="req" onclick="goTab('reqCreate',this)"><span class="nav-icon" data-ico="plusc"></span> Criar requisição</div>
+    <div class="nav-item" onclick="goTab('niveis',this)"><span class="nav-icon" data-ico="box"></span> Consultar estoque</div>
+    <div class="nav-item" onclick="goTab('divergencias',this)">
+      <span class="nav-icon" data-ico="alert"></span> Divergências
+      <span class="nav-badge" id="badgeDivergencias"></span>
     </div>
 
-    <div class="nav-group" id="grp-historico">
-      <div class="nav-group-head" onclick="toggleNavGroup(this)">
-        <span class="nav-icon">⏱</span> Histórico
-        <span class="chev">▸</span>
-      </div>
-      <div class="nav-group-items">
-        <div class="nav-item" data-proc="compra" onclick="goTab('compras',this)"><span class="nav-icon">$</span> Solicitações de Compra</div>
-        <div class="nav-item" data-proc="req" onclick="goTab('requisicoes',this)"><span class="nav-icon">↔</span> Requisições Internas</div>
-        <!-- Pedidos à Compradora: escondido até a Gestão passar a enviar pelo sistema (16/12/2026) -->
-        <!-- <div class="nav-item" data-proc="compra" onclick="goTab('pedidosHist',this)"><span class="nav-icon">✉</span> Pedidos à Compradora</div> -->
-      </div>
-    </div>
-
-    <div class="nav-item" onclick="goTab('relatorios',this)"><span class="nav-icon">▣</span> Relatórios</div>
-    <div class="nav-item" onclick="goTab('fechamento',this)"><span class="nav-icon">⇥</span> Fechar o Mês</div>
-    <div class="nav-item" onclick="goTab('fichas',this)"><span class="nav-icon">✎</span> Fichas Técnicas
+    <div class="nav-sec">Cozinhas</div>
+    <div class="nav-item" onclick="goTab('fichas',this)"><span class="nav-icon" data-ico="ficha"></span> Fichas técnicas
       <span class="nav-badge" id="badgeFichas"></span></div>
-    <div class="nav-item" onclick="goTab('descartes',this)"><span class="nav-icon">⊘</span> Descartes</div>
+    <div class="nav-item" onclick="goTab('descartes',this)"><span class="nav-icon" data-ico="trash"></span> Descartes</div>
     <div class="nav-item" onclick="goTab('seguranca',this)">
-      <span class="nav-icon">❄</span> Segurança dos alimentos
+      <span class="nav-icon" data-ico="thermo"></span> Temperatura
       <span class="nav-badge" id="badgeSeguranca"></span>
     </div>
-    <div class="nav-item" onclick="goTab('catalogo',this)"><span class="nav-icon">◎</span> Catálogo &amp; Preços</div>
+
+    <div class="nav-sec">Mês</div>
+    <div class="nav-item" onclick="goTab('relatorios',this)"><span class="nav-icon" data-ico="chart"></span> Relatórios</div>
+    <div class="nav-item" onclick="goTab('fechamento',this)"><span class="nav-icon" data-ico="calendar"></span> Fechar o mês</div>
+
+    <div class="nav-sec">Cadastros</div>
+    <div class="nav-item" onclick="goTab('catalogo',this)"><span class="nav-icon" data-ico="tag"></span> Catálogo e preços</div>
     <div class="nav-item" onclick="goTab('pendentes',this)">
-      <span class="nav-icon">⚠</span> Itens Pendentes
+      <span class="nav-icon" data-ico="edit"></span> Itens pendentes
       <span class="nav-badge" id="badgePendentes"></span>
     </div>
   </div>
@@ -313,11 +344,21 @@
     </div>
   </div>
 
-  <!-- ====================== FILA DE APROVAÇÃO ====================== -->
-  <div class="tab-content" id="tab-aprovacao">
+  <!-- ====================== PEDIDO DO DIA ====================== -->
+  <!-- Fila de aprovação e Lista do Dia numa tela só (estudo de 13/11).
+       Antes eram duas abas: aprovar, trocar de aba, conferir se entrou.
+       Agora o aprovado aparece na lista ao lado. No celular e em tela
+       estreita as duas viram abas desta mesma tela. -->
+  <div class="tab-content" id="tab-pedido">
+    <div class="pd-abas seg" id="pdAbas">
+      <button data-pd="fila" class="on" onclick="pdMostrar('fila')">Aprovar <span id="pdNumFila"></span></button>
+      <button data-pd="lista" onclick="pdMostrar('lista')">Lista do dia</button>
+    </div>
+    <div class="pd-grid" data-pd="fila">
+  <section class="pd-col pd-fila" id="tab-aprovacao">
     <div class="main full">
       <div class="section-title">
-        <span>Solicitações Aguardando Aprovação</span>
+        <span>Aguardando aprovação</span>
         <span style="display:flex;gap:10px;align-items:center">
           <select id="aprovacaoOrdem" class="input" style="max-width:190px;font-size:12px;padding:4px 8px"
                   onchange="renderAprovacao()" aria-label="Ordenar a fila">
@@ -329,20 +370,17 @@
       </div>
       <div id="aprovacaoContainer"><div class="loading-text">Carregando...</div></div>
     </div>
-  </div>
+  </section>
 
-  <!-- ====================== LISTA DO DIA ====================== -->
-  <div class="tab-content" id="tab-lista">
+  <section class="pd-col pd-lista" id="tab-lista">
     <div class="main full">
+      <div class="section-title"><span>Lista do dia</span></div>
       <div class="filters-bar mb-3" style="display:flex;gap:8px;align-items:center;margin-bottom:16px">
         <span class="text-muted" style="font-size:12px">Data:</span>
         <input class="input" type="date" id="lista-data" style="max-width:160px" onchange="carregarLista()">
         <button class="btn btn-sm btn-outline" onclick="carregarLista()">Atualizar</button>
         <button class="btn btn-sm btn-outline" onclick="exportarLista()" style="margin-left:auto">⤓ Exportar Excel</button>
         <button class="btn btn-sm btn-primary" onclick="abrirPlanilhaPedido()">⤓ Planilha do pedido</button>
-      </div>
-      <div class="aviso aviso-info">
-        Itens das solicitações <strong>aprovadas</strong> consolidados por categoria. Edite "Qtd Final" para ajustar antes de passar ao comprador. Você pode adicionar itens avulsos (compra por antecipação, item que nenhum PDV pediu) ou remover linhas da lista final.
       </div>
 
       <div class="add-panel-wrap">
@@ -373,9 +411,13 @@
       <div id="listaOutrasDatas"></div>
       <div id="listaContainer"><div class="loading-text">Carregando...</div></div>
     </div>
+  </section>
+    </div>
   </div>
 
   <!-- ====================== HISTÓRICO COMPRAS ====================== -->
+  <div class="tab-content" id="tab-camara"><div id="ccRoot"></div></div>
+
   <div class="tab-content" id="tab-compras">
     <div class="main full">
       <div class="filters-bar" style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
@@ -427,6 +469,10 @@
                placeholder="Buscar item dentro das requisições — ex.: file mignon, morango...">
       </div>
       <div id="saidaEstoque"></div>
+      <div class="seg" id="rqVisao" style="margin-bottom:14px">
+        <button data-v="lista" class="on" onclick="setVisaoReqs('lista')">Lista</button>
+        <button data-v="item" onclick="setVisaoReqs('item')">Por item</button>
+      </div>
       <div id="reqsContainer"><div class="loading-text">Carregando...</div></div>
     </div>
   </div>
@@ -966,23 +1012,29 @@
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const tabTitles = {
-  dashboard:    ['Dashboard', 'Visão geral do dia'],
-  aprovacao:    ['Fila de Aprovação', 'Solicitações de compra aguardando você'],
-  lista:        ['Lista do Dia', 'Compras aprovadas consolidadas — pronto para passar ao comprador'],
-  reqCreate:    ['Solicitar Requisição', 'Criar requisição de estoque em nome de qualquer PDV'],
-  compras:      ['Solicitações de Compra', 'Histórico completo de solicitações'],
-  requisicoes:  ['Requisições Internas', 'Histórico de requisições de estoque por PDV'],
-  pedidosHist:  ['Pedidos à Compradora', 'O que foi pedido, a quem e por quanto'],
-  niveis:       ['Consultar Estoque', 'Saldo teórico atual dos itens de câmara'],
-  divergencias: ['Divergências de Estoque', 'Diferenças entre contagem física e saldo teórico'],
+  dashboard:    ['Início', 'Visão geral do dia'],
+  pedido:       ['Pedido do dia', 'Aprovar as solicitações e fechar a lista'],
+  camara:       ['Contagem da câmara', 'Hortifruti todo dia, laticínios quando contar'],
+  reqCreate:    ['Criar requisição', 'Em nome de qualquer cozinha'],
+  compras:      ['Solicitações de compra', 'Todas as solicitações'],
+  requisicoes:  ['Requisições', 'Requisições de estoque por cozinha'],
+  pedidosHist:  ['Pedidos enviados', 'O que foi pedido, a quem e por quanto'],
+  niveis:       ['Consultar estoque', 'Itens de câmara'],
+  divergencias: ['Divergências', 'Contagem física × sistema'],
   relatorios:   ['Relatórios', 'Visibilidade quantitativa por PDV/período/categoria'],
-  fechamento:   ['Fechar o Mês', 'Colunas da planilha REQUISIÇÃO COZINHA, um PDV por vez'],
-  fichas:       ['Fichas Técnicas', 'Receitas de todas as cozinhas e o que espera aprovação'],
+  fechamento:   ['Fechar o mês', 'Colunas da planilha REQUISIÇÃO COZINHA, um PDV por vez'],
+  fichas:       ['Fichas técnicas', 'Receitas de todas as cozinhas e o que espera aprovação'],
   descartes:    ['Descartes', 'O que cada cozinha descartou, com o custo'],
-  seguranca:    ['Segurança dos alimentos', 'Temperatura dos equipamentos e inspeções da nutrição'],
-  catalogo:     ['Catálogo & Preços', 'Itens do catálogo com preço, fornecedor e disponibilidade'],
-  pendentes:    ['Itens Pendentes', 'Itens livres aguardando decisão'],
+  seguranca:    ['Temperatura', 'Temperatura dos equipamentos e inspeções da nutrição'],
+  catalogo:     ['Catálogo e preços', 'Itens do catálogo com preço, fornecedor e disponibilidade'],
+  pendentes:    ['Itens pendentes', 'Itens livres aguardando decisão'],
 };
+
+// Metade visível do "Pedido do dia" quando a tela não cabe as duas.
+function pdMostrar(qual) {
+  document.querySelector('#tab-pedido .pd-grid').dataset.pd = qual;
+  document.querySelectorAll('#pdAbas button').forEach(b => b.classList.toggle('on', b.dataset.pd === qual));
+}
 
 function toggleNavGroup(headEl) {
   const grp = headEl.closest('.nav-group');
@@ -1057,7 +1109,11 @@ window.addEventListener('load', async () => {
   ]);
 });
 
-function isoDate(d) { return d.toISOString().split('T')[0]; }
+// Data LOCAL (18/12/2026). toISOString() devolve a data de Londres: das 21h
+// em diante 'hoje' já era amanhã e a fila marcava o pedido do dia como vencido.
+function isoDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 function ptDate(d) {
   const date = new Date(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00' : d);
   return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -1173,6 +1229,13 @@ function aplicarTravaCatalogo() {
 }
 
 function goTab(tab, el) {
+  // Fila e Lista viraram metades do "Pedido do dia" (18/12/2026). Os nomes
+  // antigos continuam valendo e abrem a metade certa.
+  if (tab === 'aprovacao' || tab === 'lista') {
+    pdMostrar(tab === 'aprovacao' ? 'fila' : 'lista');
+    tab = 'pedido';
+    el = el || document.querySelector('.nav-item[onclick*="goTab(\'pedido\'"]');
+  }
   if (semCatalogo() && ABAS_DE_CATALOGO.includes(tab)) {
     tab = 'dashboard';
     el = document.querySelector('.nav-item[onclick*="goTab(\'dashboard\'"]');
@@ -1186,15 +1249,15 @@ function goTab(tab, el) {
   document.getElementById('topSub').textContent = s;
   // Mesma convencao de cor das telas de cozinha: dourado e compra,
   // verde-agua e requisicao. Fora dessas telas o atributo sai.
-  const PROC_DA_ABA = { compras: 'compra', lista: 'compra', aprovacao: 'compra',
+  const PROC_DA_ABA = { compras: 'compra', pedido: 'compra',
                         requisicoes: 'req', reqCreate: 'req' };
   if (PROC_DA_ABA[tab]) document.body.dataset.processo = PROC_DA_ABA[tab];
   else delete document.body.dataset.processo;
   // Carregamentos sob demanda
   if (tab === 'dashboard')   carregarDashboard();
-  if (tab === 'aprovacao')   carregarAprovacao();
-  if (tab === 'lista')       carregarLista();
+  if (tab === 'pedido')      { carregarAprovacao(); carregarLista(); }
   if (tab === 'compras')     carregarHistoricoCompras();
+  if (tab === 'camara')      montarContagemCamara('#ccRoot', { gestao: true });
   if (tab === 'requisicoes') carregarHistoricoReqs();
   if (tab === 'pedidosHist') abrirPedidosHist();
   if (tab === 'catalogo')   renderCatalogoTable();
@@ -1524,6 +1587,7 @@ function renderAprovacao() {
   state.aprovacao.sort((a, b) => (ordem === 'entrega' ? alvo(a).localeCompare(alvo(b)) : 0)
     || a.created_at.localeCompare(b.created_at));
   document.getElementById('aprovacaoCount').textContent = `${state.aprovacao.length} pendente(s)`;
+  document.getElementById('pdNumFila').textContent = state.aprovacao.length ? `(${state.aprovacao.length})` : '';
 
   const cont = document.getElementById('aprovacaoContainer');
   if (state.aprovacao.length === 0) { cont.innerHTML = '<div class="empty-text">Nada na fila — tudo em dia!</div>'; return; }
@@ -1538,10 +1602,20 @@ function renderAprovacao() {
       const media = itemMaster?.media_diaria || 0;
       const alerta = media > 0 && parseFloat(it.quantidade_solicitada) > media * 3
         ? `<span class="text-orange" style="font-size:11px"> ⚠ ${(parseFloat(it.quantidade_solicitada)/media).toFixed(1)}× média</span>` : '';
-      return `<tr>
+      const pediu = parseFloat(it.quantidade_solicitada);
+      const vale = _apQtd(s.id, it);
+      const mudou = Math.abs(vale - pediu) > 0.0005;
+      return `<tr class="${vale === 0 ? 'ap-tirado' : ''}">
         <td><span class="cat-pill ${catCls}">${catTxt}</span></td>
         <td>${escapeHtml(it.item_nome)}${it.comentario ? `<span class="item-obs">${escapeHtml(it.comentario)}</span>` : ''}${alerta}</td>
-        <td class="num">${it.quantidade_solicitada} ${it.item_unidade || ''}</td>
+        <td class="num ap-qtd">
+          <input class="input ap-in" type="number" inputmode="decimal" min="0" step="any" value="${vale}"
+            aria-label="Quantidade aprovada de ${escapeHtml(it.item_nome)}"
+            onchange="_apEditar('${s.id}','${it.id}',this.value)"> ${escapeHtml(it.item_unidade || '')}
+          ${mudou ? `<span class="ap-pediu">pediu ${pediu}</span>` : ''}
+          <button class="ap-tirar" title="${vale === 0 ? 'Voltar o item' : 'Tirar o item'}"
+            onclick="_apEditar('${s.id}','${it.id}',${vale === 0 ? pediu : 0})">${vale === 0 ? 'voltar' : 'tirar'}</button>
+        </td>
       </tr>`;
     }).join('');
     return `<div class="pend-card">
@@ -1552,28 +1626,85 @@ function renderAprovacao() {
         <span class="text-muted" style="font-size:12px">${itens.length} item(ns)</span>
         <span class="text-muted" style="font-size:12px">Entrega: ${s.data_entrega_desejada ? ptDate(s.data_entrega_desejada) : '—'}</span>
         <span class="text-muted" style="font-size:12px">Lista: ${s.data_competencia ? ptDate(s.data_competencia) : '—'}</span>
-        <span class="chevron" id="chev-ap-${s.id}">▼</span>
+        <span class="chevron ${_AP_ABERTOS.has(s.id) ? 'open' : ''}" id="chev-ap-${s.id}">▼</span>
       </div>
-      <div class="pend-detail" id="det-ap-${s.id}">
-        ${s.observacao ? `<div class="obs-box" style="margin-bottom:12px;padding:10px 14px;background:rgba(255,255,255,0.03);border-left:2px solid var(--border);font-size:13px;color:var(--muted)">💬 ${escapeHtml(s.observacao)}</div>` : ''}
+      <div class="ap-resumo" onclick="toggleAprovDet('${s.id}')">${itens.slice(0, 4).map(it =>
+        _apQtd(s.id, it) === 0 ? `<s>${escapeHtml(it.item_nome)}</s> <b>tirado</b>`
+          : `${escapeHtml(it.item_nome)} <b>${_apQtd(s.id, it).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${escapeHtml(it.item_unidade || '')}</b>`).join(' · ')}${
+        itens.length > 4 ? ` · e mais ${itens.length - 4}` : ''}</div>
+      <div class="ap-acoes">
+        <button class="btn btn-sm btn-green" onclick="aprovar('${s.id}')">Aprovar${_apNumMud(s) ? ' com ' + _apNumMud(s) + (_apNumMud(s) > 1 ? ' alterações' : ' alteração') : ''}</button>
+        <button class="btn btn-sm btn-secondary" onclick="_apAbrirEdicao('${s.id}')">Editar</button>
+        <button class="btn btn-sm btn-secondary" onclick="abrirRejeicao('${s.id}')">Rejeitar</button>
+      </div>
+      <div class="pend-detail ${_AP_ABERTOS.has(s.id) ? 'open' : ''}" id="det-ap-${s.id}">
+        ${s.observacao ? `<div class="obs-box" style="margin-bottom:12px;padding:10px 14px;background:rgba(var(--tint),0.03);border-left:2px solid var(--border);font-size:13px;color:var(--muted)">💬 ${escapeHtml(s.observacao)}</div>` : ''}
         <table class="data-table"><thead><tr><th>Categoria</th><th>Item</th><th>Quantidade</th></tr></thead>
           <tbody>${linhasItens}</tbody></table>
-        <div class="form-actions mt-3" style="margin-top:16px">
-          <button class="btn btn-green" onclick="aprovar('${s.id}')">Aprovar</button>
-          <button class="btn btn-danger" onclick="abrirRejeicao('${s.id}')">Rejeitar</button>
-        </div>
       </div>
     </div>`;
   }).join('');
 }
 
 function toggleAprovDet(id) {
-  document.getElementById('det-ap-' + id).classList.toggle('open');
+  const aberto = document.getElementById('det-ap-' + id).classList.toggle('open');
   document.getElementById('chev-ap-' + id).classList.toggle('open');
+  if (aberto) _AP_ABERTOS.add(id); else _AP_ABERTOS.delete(id);
+}
+
+// Edição na aprovação (20/12/2026). A Gestão corrige a quantidade de cada
+// item da cozinha antes de aprovar; o corte vai para quantidade_aprovada da
+// linha DAQUELA cozinha (migration 36). Assim a Lista do Dia, a planilha da
+// compradora e o "Pedidos chegando" da Comissaria já saem com o número
+// certo — antes a correção só era feita depois, no total da lista, rateada
+// entre as cozinhas, ou na planilha final, e a Comissaria não via.
+// Tirar = 0: o item continua na solicitação, mostrando que a cozinha pediu.
+// A edição fica na tela até aprovar; só "Aprovar" grava.
+const _AP_EDIT = {};          // solicitação -> { item -> quantidade }
+const _AP_ABERTOS = new Set();
+function _apQtd(sid, it) {
+  const e = _AP_EDIT[sid] && _AP_EDIT[sid][it.id];
+  if (e != null) return e;
+  return it.quantidade_aprovada != null ? parseFloat(it.quantidade_aprovada) : parseFloat(it.quantidade_solicitada);
+}
+function _apNumMud(s) {
+  return (s.solicitacao_compra_itens || []).filter(it =>
+    Math.abs(_apQtd(s.id, it) - parseFloat(it.quantidade_solicitada)) > 0.0005).length;
+}
+function _apEditar(sid, iid, v) {
+  let q = parseFloat(String(v).replace(',', '.'));
+  if (isNaN(q) || q < 0) q = 0;
+  (_AP_EDIT[sid] ||= {})[iid] = Math.round(q * 1000) / 1000;
+  _AP_ABERTOS.add(sid);
+  renderAprovacao();
+}
+function _apAbrirEdicao(sid) {
+  _AP_ABERTOS.add(sid);
+  renderAprovacao();
+  const inp = document.querySelector('#det-ap-' + sid + ' .ap-in');
+  if (inp) { inp.focus(); inp.select(); }
 }
 
 async function aprovar(id) {
-  const antes = state.aprovacao.find(s => s.id === id)?.data_competencia;
+  const sol = state.aprovacao.find(s => s.id === id);
+  const antes = sol?.data_competencia;
+  if (sol) {
+    const itens = sol.solicitacao_compra_itens || [];
+    if (itens.length && itens.every(it => _apQtd(id, it) === 0)) {
+      showToast('Todos os itens foram tirados. Para não comprar nada, use Rejeitar.', 'error');
+      return;
+    }
+    // NULL quando volta ao que a cozinha pediu: "sem ajuste" continua sem ajuste.
+    for (const it of itens) {
+      const q = _apQtd(id, it);
+      const pediu = parseFloat(it.quantidade_solicitada);
+      const novo = Math.abs(q - pediu) < 0.0005 ? null : q;
+      const atual = it.quantidade_aprovada == null ? null : parseFloat(it.quantidade_aprovada);
+      if (novo === atual || (novo != null && atual != null && Math.abs(novo - atual) < 0.0005)) continue;
+      const { error } = await sb.from('solicitacao_compra_itens').update({ quantidade_aprovada: novo }).eq('id', it.id);
+      if (error) { showToast('Não salvou a quantidade de ' + it.item_nome + ': ' + error.message, 'error'); return; }
+    }
+  }
   const { data, error } = await sb.from('solicitacoes_compra').update({
     status: 'aprovada',
     aprovado_por: state.perfil.id,
@@ -1597,7 +1728,9 @@ async function aprovar(id) {
     ? `Aprovada — entra na lista de ${ptDate(comp)}, não na de hoje.`
     : 'Solicitação aprovada — já está na Lista do Dia.', 'success');
 
-  await Promise.all([carregarAprovacao(), atualizarBadges()]);
+  delete _AP_EDIT[id]; _AP_ABERTOS.delete(id);
+  // O aprovado entra na lista ao lado sem trocar de tela.
+  await Promise.all([carregarAprovacao(), atualizarBadges(), carregarLista()]);
 }
 
 function abrirRejeicao(id) {
@@ -2891,9 +3024,54 @@ async function carregarHistoricoReqs() {
   renderHistoricoReqs();
 }
 
+// "Por item" (estudo de 13/11): soma do período por item — quanto foi
+// pedido, quanto saiu e quais cozinhas levaram. Cancelada não entra na
+// soma; o filtro de status e a busca valem igual à lista.
+function setVisaoReqs(v) {
+  state.visaoReqs = v;
+  document.querySelectorAll('#rqVisao button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  renderHistoricoReqs();
+}
+
+function tabelaReqsPorItem(lista, termo) {
+  const nt = normalizarBusca(termo);
+  const mapa = new Map();
+  lista.filter(r => r.status !== 'cancelada').forEach(r => (r.requisicao_itens || []).forEach(it => {
+    if (nt && !normalizarBusca(it.item_nome).includes(nt)) return;
+    const pacote = ehPacote(it);
+    const un = pacote ? rotuloPacote(it) : (it.item_unidade || '');
+    const chave = (it.item_id || it.item_nome) + '|' + un;
+    if (!mapa.has(chave)) mapa.set(chave, { nome: it.item_nome, un, pedido: 0, entregue: 0, coz: new Map() });
+    const l = mapa.get(chave);
+    l.pedido += Number(it.quantidade_solicitada) || 0;
+    const ent = Number(pacote ? it.pacotes_entregues : it.quantidade_entregue) || 0;
+    l.entregue += ent;
+    const nc = r.pdvs?.nome || '—';
+    l.coz.set(nc, (l.coz.get(nc) || 0) + (r.status === 'entregue' ? ent : Number(it.quantidade_solicitada) || 0));
+  }));
+  const linhas = [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (!linhas.length) return '<div class="empty-text">Nada encontrado.</div>';
+  const n = v => Number.isInteger(v) ? String(v) : v.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  return `<div class="text-muted" style="font-size:12px;margin-bottom:8px">${linhas.length} itens</div>
+    <table class="pi-tab"><thead><tr><th>Item</th><th class="num">Pedido</th><th class="num">Entregue</th><th>Cozinhas</th></tr></thead>
+    <tbody>${linhas.map(l => {
+      const dif = Math.round((l.entregue - l.pedido) * 1000) / 1000;
+      return `<tr>
+        <td class="pi-nome">${escapeHtml(l.nome)}</td>
+        <td class="num pi-req">${n(l.pedido)} ${escapeHtml(l.un)}</td>
+        <td class="num">${n(l.entregue)} ${escapeHtml(l.un)}${dif && l.entregue ? ` <span class="pi-dif">(${dif > 0 ? '+' : ''}${n(dif)})</span>` : ''}</td>
+        <td class="pi-coz">${[...l.coz.entries()].sort((a, b) => b[1] - a[1]).map(([c, q]) => `${escapeHtml(c)} ${n(q)}`).join(' · ')}</td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+}
+
 function renderHistoricoReqs() {
   const termo = document.getElementById('rq-item').value.trim();
   const todos = state.historicoReqs || [];
+  if (state.visaoReqs === 'item') {
+    document.getElementById('reqsContainer').innerHTML = tabelaReqsPorItem(todos, termo);
+    return;
+  }
   const lista = todos.filter(r => registroCasaItem(r, termo, 'requisicao_itens'));
   const cont = document.getElementById('reqsContainer');
   if (!lista.length) {

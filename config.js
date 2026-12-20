@@ -46,6 +46,100 @@ const LABEL_PERFIL = {
 };
 
 // =====================================================================
+// TEMA E ÍCONES (visual novo, 18/12/2026)
+// =====================================================================
+// O tema segue o celular. A troca manual fica no rodapé do menu e é
+// guardada no aparelho. Aplicada aqui, no carregamento do config.js (que
+// fica no <head>), para a tela não piscar no tema errado.
+(function () {
+  try {
+    const t = localStorage.getItem('rw_tema');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  } catch (e) { /* modo privado: fica no automático */ }
+})();
+
+function definirTema(t) {
+  try {
+    if (t === 'light' || t === 'dark') { localStorage.setItem('rw_tema', t); document.documentElement.dataset.theme = t; }
+    else { localStorage.removeItem('rw_tema'); delete document.documentElement.dataset.theme; }
+  } catch (e) { /* sem localStorage */ }
+  document.querySelectorAll('.tema-sel button').forEach(b =>
+    b.classList.toggle('on', b.dataset.t === (document.documentElement.dataset.theme || 'auto')));
+}
+
+function instalarSeletorTema() {
+  document.querySelectorAll('.sidebar-foot').forEach(foot => {
+    if (foot.querySelector('.tema-sel')) return;
+    const atual = document.documentElement.dataset.theme || 'auto';
+    const div = document.createElement('div');
+    div.className = 'tema-sel';
+    div.setAttribute('role', 'group');
+    div.setAttribute('aria-label', 'Tema');
+    div.innerHTML = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
+      .map(([t, r]) => `<button type="button" data-t="${t}" class="${t === atual ? 'on' : ''}" onclick="definirTema('${t}')">${r}</button>`)
+      .join('');
+    const sair = foot.querySelector('.logout-btn');
+    foot.insertBefore(div, sair || null);
+  });
+}
+
+// Ícones de traço, um jogo só para o sistema inteiro (sem emoji).
+const ICONES = {
+  home:      '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+  cart:      '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.4a1 1 0 0 0 1-.8L21 7H6.2"/>',
+  swap:      '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  truck:     '<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+  calendar:  '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  list:      '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  plus:      '<path d="M12 5v14M5 12h14"/>',
+  plusc:     '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  trash:     '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  clock:     '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chart:     '<path d="M3 20h18M6 20V11M11 20V5M16 20v-8"/>',
+  ficha:     '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6"/>',
+  clipboard: '<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+  alert:     '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
+  grid:      '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+  tag:       '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+  box:       '<path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/>',
+  star:      '<path d="M12 3l2.8 5.9 6.2.8-4.5 4.3 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.7l6.2-.8z"/>',
+  check:     '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',
+  scale:     '<path d="M12 3v18M6 21h12M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  sliders:   '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  mail:      '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  thermo:    '<path d="M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 9v6"/>',
+  edit:      '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+  mais:      '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  saidas:    '<path d="M4 4v16h16M8 15l4-4 3 3 5-6"/>',
+  users:     '<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0M16 4a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3"/>',
+  search:    '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+};
+// Glifo antigo → ícone. Quem precisa de outro usa data-ico no elemento.
+const _GLIFO_ICONE = {
+  '$': 'cart', '↔': 'swap', '⇣': 'truck', '⇥': 'calendar', '≡': 'list', '⊕': 'plusc',
+  '⊘': 'trash', '⌂': 'home', '⏱': 'clock', '▣': 'chart', '▤': 'ficha', '▦': 'clipboard',
+  '△': 'alert', '◈': 'grid', '◎': 'tag', '◐': 'box', '★': 'star', '☑': 'check',
+  '⚖': 'scale', '⚙': 'sliders', '⚠': 'alert', '✉': 'mail', '✎': 'ficha', '✓': 'check',
+  '❄': 'thermo', '＋': 'plus', '📋': 'clipboard',
+};
+function icone(nome, tam = 18) {
+  const p = ICONES[nome];
+  if (!p) return '';
+  return `<svg class="ico" width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+}
+function instalarIcones(raiz = document) {
+  raiz.querySelectorAll('.nav-icon, .bn-ico, .card-acao .glifo, [data-ico]').forEach(el => {
+    if (el.dataset.icoFeito) return;
+    const nome = el.dataset.ico || _GLIFO_ICONE[el.textContent.trim()];
+    if (!nome || !ICONES[nome]) return;
+    const tam = el.classList.contains('glifo') ? 26 : (el.classList.contains('bn-ico') ? 22 : 18);
+    el.innerHTML = icone(nome, tam);
+    el.dataset.icoFeito = '1';
+  });
+}
+document.addEventListener('DOMContentLoaded', () => { instalarIcones(); instalarSeletorTema(); });
+
+// =====================================================================
 // BUSCA DE ITENS
 // =====================================================================
 // A equipe procura pelo nome da planilha, que raramente é igual ao nome
@@ -7151,4 +7245,294 @@ function _sgImprimir() {
   window.addEventListener('afterprint', tirar);
   window.print();
   setTimeout(tirar, 1500);
+}
+
+// =====================================================================
+// CONTAGEM DA CÂMARA (migration 108, 19/12/2026)
+// =====================================================================
+// Hortifruti é contado todo dia antes das entregas; com a contagem de
+// ontem e o que chegou, sai o consumo do dia (base para mínimo, máximo e
+// frequência de compra). Laticínios usa a mesma tela, sem ser diário.
+// Quem conta: Comissaria, ou a Gestão quando a Comissaria não contar.
+// No começo a Gestão confere cada contagem.
+//
+// A lista é dos nomes que a pessoa conhece, na ordem em que a câmara
+// está arrumada — a ordem é o que deixa a contagem rápida. O vínculo com
+// o catálogo e o peso da caixa ficam por baixo e não travam nada.
+//
+// Cada número é gravado na hora (upsert por dia e linha): se a internet
+// cair no meio, o que já foi contado está salvo. Caixa conta com fração
+// de 1/3 e 1/2; unidade e pacote, inteiro; kg, decimal.
+
+const _CC = {
+  raiz: null, lista: 'hortifruti', data: null, linhas: [], cont: {}, ontem: {},
+  dia: null, gestao: false, editando: false, aberto: null, buf: '', frac: 0, salvando: {},
+};
+const _CC_UN = { cx: 'cx', un: 'un', pct: 'pct', camada: 'camada', kg: 'kg' };
+const _CC_FRAC = [[0, '—'], [1 / 3, '⅓'], [0.5, '½']];   // ⅔ não: arredonda para ½ ou 1 (20/12)
+const _ccHoje = () => { const d = new Date(); return d.getFullYear() + '-'
+  + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const _ccFracional = u => u === 'cx' || u === 'camada';
+
+function _ccFmt(q, un) {
+  if (q == null) return '';
+  q = Number(q);
+  if (un === 'kg') return q.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' kg';
+  const int = Math.floor(q + 1e-6), f = q - int;
+  const fr = _CC_FRAC.find(x => x[0] && Math.abs(x[0] - f) < 0.02);
+  let txt = f < 0.02 ? String(int) : fr ? (int ? int : '') + fr[1] : q.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return txt + ' ' + (_CC_UN[un] || un);
+}
+
+async function montarContagemCamara(seletor, opts = {}) {
+  const raiz = typeof seletor === 'string' ? document.querySelector(seletor) : seletor;
+  if (!raiz) return;
+  _CC.raiz = raiz;
+  _CC.gestao = !!opts.gestao;
+  if (!_CC.data) _CC.data = _ccHoje();
+  raiz.innerHTML = '<div class="loading-text">Carregando a contagem...</div>';
+  await _ccCarregar();
+}
+
+async function _ccCarregar() {
+  const ontem = new Date(_CC.data + 'T12:00:00'); ontem.setDate(ontem.getDate() - 1);
+  const dOntem = ontem.getFullYear() + '-' + String(ontem.getMonth() + 1).padStart(2, '0') + '-' + String(ontem.getDate()).padStart(2, '0');
+  const [lin, cont, ant, dia] = await Promise.all([
+    sb.from('camara_linhas').select('*').eq('lista', _CC.lista).order('ordem'),
+    sb.from('camara_contagens').select('linha_id, quantidade, contado_por, contado_em').eq('data', _CC.data),
+    // "Última contagem" = a mais recente antes do dia; para laticínios não é ontem.
+    sb.from('camara_contagens').select('linha_id, quantidade, data').lt('data', _CC.data)
+      .gte('data', _CC.lista === 'hortifruti' ? dOntem : '2026-01-01').order('data', { ascending: false }).limit(1000),
+    sb.from('camara_dias').select('*').eq('data', _CC.data).eq('lista', _CC.lista).maybeSingle(),
+  ]);
+  if (lin.error) {
+    _CC.raiz.innerHTML = '<div class="empty-text">Não consegui carregar a lista.</div>'
+      + '<div class="text-muted" style="font-size:11px;text-align:center;margin-top:6px">' + escapeHtml(lin.error.message) + '</div>';
+    return;
+  }
+  _CC.linhas = lin.data || [];
+  const ids = new Set(_CC.linhas.map(l => l.id));
+  _CC.cont = {}; (cont.data || []).forEach(c => { if (ids.has(c.linha_id)) _CC.cont[c.linha_id] = c; });
+  _CC.ontem = {}; (ant.data || []).forEach(c => { if (!(c.linha_id in _CC.ontem)) _CC.ontem[c.linha_id] = c; });
+  _CC.dia = dia.data || null;
+  if (typeof carregarAutores === 'function') await carregarAutores(sb);
+  _ccRender();
+}
+
+function _ccAtivas() { return _CC.linhas.filter(l => l.ativo); }
+
+function _ccRender() {
+  const ativas = _ccAtivas();
+  const feitos = ativas.filter(l => _CC.cont[l.id]).length;
+  const pct = ativas.length ? Math.round(feitos / ativas.length * 100) : 0;
+  const d = _CC.dia;
+  const autor = id => (typeof nomeAutor === 'function' && id) ? nomeAutor(id) : '';
+  const hora = t => t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  let estado = '';
+  if (d && d.concluido_em) estado += `<span class="cc-tag ok">Concluída${autor(d.concluido_por) ? ' por ' + escapeHtml(autor(d.concluido_por)) : ''} às ${hora(d.concluido_em)}</span>`;
+  if (d && d.conferido_em) estado += `<span class="cc-tag conf">Conferida${autor(d.conferido_por) ? ' por ' + escapeHtml(autor(d.conferido_por)) : ''}</span>`;
+
+  const lista = _CC.editando ? _CC.linhas : ativas;
+  let html = `
+  <div class="cc-topo">
+    <div class="seg" role="tablist">
+      <button class="${_CC.lista === 'hortifruti' ? 'on' : ''}" onclick="_ccLista('hortifruti')">Hortifruti</button>
+      <button class="${_CC.lista === 'laticinios' ? 'on' : ''}" onclick="_ccLista('laticinios')">Laticínios</button>
+    </div>
+    <input class="input cc-data" type="date" value="${_CC.data}" max="${_ccHoje()}" onchange="_ccData(this.value)">
+    ${_CC.gestao ? `<button class="btn btn-sm ${_CC.editando ? 'btn-primary' : 'btn-secondary'}" onclick="_ccEditar()">${_CC.editando ? 'Pronto' : 'Editar lista'}</button>` : ''}
+  </div>
+  <div class="cc-prog"><div class="cc-prog-bar"><span style="width:${pct}%"></span></div>
+    <div class="cc-prog-txt"><strong>${feitos}</strong> de ${ativas.length} contados ${estado}</div></div>`;
+
+  let secao = null;
+  html += '<div class="cc-lista">';
+  lista.forEach(l => {
+    if (l.secao !== secao) {
+      if (secao !== null) html += '</div>';
+      secao = l.secao;
+      html += `<div class="cc-sec"><div class="cc-sec-t">${escapeHtml(secao || '')}</div>`;
+    }
+    html += _CC.editando ? _ccLinhaEdit(l) : _ccLinha(l);
+  });
+  if (secao !== null) html += '</div>';
+  html += '</div>';
+
+  if (_CC.editando) {
+    html += `<div class="cc-add"><input class="input" id="ccNovoNome" placeholder="Nome do item na câmara">
+      <select class="select" id="ccNovaSec">${[...new Set(_CC.linhas.map(l => l.secao))].map(s => `<option>${escapeHtml(s || '')}</option>`).join('')}</select>
+      <button class="btn btn-secondary btn-sm" onclick="_ccAdicionar()">Adicionar</button></div>`;
+  } else {
+    const falta = ativas.length - feitos;
+    html += `<div class="cc-fim">
+      ${!(d && d.concluido_em) ? `<button class="btn btn-primary" onclick="_ccConcluir()">Concluir contagem${falta ? ` (faltam ${falta})` : ''}</button>` : ''}
+      ${_CC.gestao && d && d.concluido_em && !d.conferido_em ? `<button class="btn btn-primary" onclick="_ccConferir()">Marcar como conferida</button>` : ''}
+    </div>`;
+  }
+  _CC.raiz.innerHTML = html;
+}
+
+function _ccLinha(l) {
+  const c = _CC.cont[l.id], o = _CC.ontem[l.id];
+  const sal = _CC.salvando[l.id];
+  return `<button class="cc-row ${c ? 'feito' : ''} ${sal === 'erro' ? 'erro' : ''}" onclick="_ccAbrir('${l.id}')">
+    <span class="cc-nome">${escapeHtml(l.nome)}${o ? `<small>${_CC.lista === 'hortifruti' ? 'ontem' : 'última'} ${_ccFmt(o.quantidade, l.unidade)}</small>` : ''}</span>
+    <span class="cc-val">${sal === 'erro' ? 'não salvou' : c ? _ccFmt(c.quantidade, l.unidade) : '<em>contar</em>'}</span>
+  </button>`;
+}
+
+function _ccLinhaEdit(l) {
+  return `<div class="cc-row-ed ${l.ativo ? '' : 'off'}">
+    <span class="cc-ord"><button class="btn-icon" title="Subir" onclick="_ccMover('${l.id}',-1)">▲</button><button class="btn-icon" title="Descer" onclick="_ccMover('${l.id}',1)">▼</button></span>
+    <input class="input" value="${escapeHtml(l.nome)}" onchange="_ccMudar('${l.id}','nome',this.value)">
+    <select class="select" onchange="_ccMudar('${l.id}','unidade',this.value)">${Object.keys(_CC_UN).map(u => `<option value="${u}" ${u === l.unidade ? 'selected' : ''}>${u}</option>`).join('')}</select>
+    <label class="cc-on"><input type="checkbox" ${l.ativo ? 'checked' : ''} onchange="_ccMudar('${l.id}','ativo',this.checked)"> conta</label>
+  </div>`;
+}
+
+function _ccLista(l) { if (_CC.lista === l) return; _CC.lista = l; _CC.editando = false; _ccCarregar(); }
+function _ccData(v) { if (!v) return; _CC.data = v; _ccCarregar(); }
+function _ccEditar() { _CC.editando = !_CC.editando; _ccRender(); }
+
+// ---------- teclado de contagem ----------
+function _ccAbrir(id) {
+  const l = _CC.linhas.find(x => x.id === id); if (!l) return;
+  _CC.aberto = id;
+  const c = _CC.cont[id];
+  if (c) {
+    const q = Number(c.quantidade);
+    if (_ccFracional(l.unidade)) {
+      const int = Math.floor(q + 1e-6), f = q - int;
+      const fr = _CC_FRAC.find(x => Math.abs(x[0] - f) < 0.02);
+      _CC.buf = int ? String(int) : (fr && fr[0] ? '' : '0'); _CC.frac = fr ? fr[0] : 0;
+    } else { _CC.buf = String(q).replace('.', ','); _CC.frac = 0; }
+  } else { _CC.buf = ''; _CC.frac = 0; }
+  _ccSheet();
+}
+
+function _ccValor(l) {
+  const n = parseFloat((_CC.buf || '').replace(',', '.'));
+  const base = isNaN(n) ? 0 : n;
+  if (!_CC.buf && !_CC.frac) return null;
+  return _ccFracional(l.unidade) ? base + _CC.frac : base;
+}
+
+function _ccSheet() {
+  let el = document.getElementById('ccSheet');
+  if (!_CC.aberto) { if (el) el.remove(); return; }
+  const l = _CC.linhas.find(x => x.id === _CC.aberto);
+  if (!el) { el = document.createElement('div'); el.id = 'ccSheet'; el.className = 'cc-sheet-bg';
+    el.onclick = e => { if (e.target === el) _ccFechar(); }; document.body.appendChild(el); }
+  const v = _ccValor(l), o = _CC.ontem[l.id];
+  const teclas = ['1','2','3','4','5','6','7','8','9', l.unidade === 'kg' ? ',' : '', '0', '⌫'];
+  el.innerHTML = `<div class="cc-sheet" role="dialog" aria-label="${escapeHtml(l.nome)}">
+    <div class="cc-sh-top"><div><div class="cc-sh-nome">${escapeHtml(l.nome)}</div>
+      ${o ? `<div class="cc-sh-ontem">${_CC.lista === 'hortifruti' ? 'Ontem' : 'Última'}: ${_ccFmt(o.quantidade, l.unidade)}</div>` : ''}</div>
+      <button class="btn-icon" onclick="_ccFechar()" aria-label="Fechar">✕</button></div>
+    <div class="cc-sh-vis">${v == null ? '<span class="cc-ph">—</span>' : _ccFmt(v, l.unidade)}</div>
+    ${_ccFracional(l.unidade) ? `<div class="cc-fr">${_CC_FRAC.map(f => `<button class="${Math.abs(_CC.frac - f[0]) < 0.01 ? 'on' : ''}" onclick="_ccFrac(${f[0]})">${f[1]}</button>`).join('')}</div>` : ''}
+    <div class="cc-kp">${teclas.map(t => t ? `<button onclick="_ccTecla('${t}')">${t}</button>` : '<span></span>').join('')}</div>
+    <div class="cc-sh-acoes">
+      <button class="btn btn-secondary" onclick="_ccSalvar(0)">Zero</button>
+      <button class="btn btn-primary" onclick="_ccSalvar()" ${v == null ? 'disabled' : ''}>Salvar e próximo</button>
+    </div></div>`;
+}
+
+function _ccTecla(t) {
+  if (t === '⌫') _CC.buf = _CC.buf.slice(0, -1);
+  else if (t === ',') { if (!_CC.buf.includes(',')) _CC.buf = (_CC.buf || '0') + ','; }
+  else if (_CC.buf.replace(',', '').length < 5) _CC.buf = (_CC.buf === '0' ? '' : _CC.buf) + t;
+  _ccSheet();
+}
+function _ccFrac(f) { _CC.frac = f; _ccSheet(); }
+function _ccFechar() { _CC.aberto = null; _ccSheet(); }
+
+async function _ccSalvar(forcar) {
+  const l = _CC.linhas.find(x => x.id === _CC.aberto); if (!l) return;
+  const q = forcar === 0 ? 0 : _ccValor(l);
+  if (q == null || isNaN(q)) return;
+  const id = l.id;
+  const qtd = Math.round(q * 1000) / 1000;
+  // Mostra na hora e grava por trás: a pessoa já está no próximo item.
+  _CC.cont[id] = { linha_id: id, quantidade: qtd };
+  _CC.salvando[id] = 'ok';
+  const ativas = _ccAtivas();
+  const i = ativas.findIndex(x => x.id === id);
+  const prox = ativas.slice(i + 1).find(x => !_CC.cont[x.id]) || null;
+  _CC.aberto = prox ? prox.id : null;
+  if (prox) { _CC.buf = ''; _CC.frac = 0; }
+  _ccRender(); _ccSheet();
+  const { error } = await sb.from('camara_contagens')
+    .upsert({ data: _CC.data, linha_id: id, quantidade: qtd, contado_em: new Date().toISOString() }, { onConflict: 'data,linha_id' });
+  if (error) {
+    _CC.salvando[id] = 'erro'; delete _CC.cont[id];
+    showToast('Não salvou "' + l.nome + '". Toque no item para contar de novo.', 'error');
+    _ccRender();
+  }
+}
+
+async function _ccConcluir() {
+  const falta = _ccAtivas().filter(l => !_CC.cont[l.id]);
+  if (falta.length && !confirm(`Faltam ${falta.length} itens sem contagem. Concluir mesmo assim?`)) return;
+  const reg = { data: _CC.data, lista: _CC.lista, concluido_por: (window.state && state.perfil && state.perfil.id) || null,
+    concluido_em: new Date().toISOString() };
+  const { error } = await sb.from('camara_dias').upsert(reg, { onConflict: 'data,lista' });
+  if (error) { showToast('Não consegui concluir: ' + error.message, 'error'); return; }
+  showToast('Contagem concluída.', 'success');
+  _ccCarregar();
+}
+
+async function _ccConferir() {
+  const { error } = await sb.from('camara_dias').update({
+    conferido_por: (window.state && state.perfil && state.perfil.id) || null, conferido_em: new Date().toISOString(),
+  }).eq('data', _CC.data).eq('lista', _CC.lista);
+  if (error) { showToast('Não consegui marcar: ' + error.message, 'error'); return; }
+  showToast('Contagem conferida.', 'success');
+  _ccCarregar();
+}
+
+// ---------- edição da lista (Gestão) ----------
+async function _ccMudar(id, campo, valor) {
+  if (campo === 'nome') { valor = (valor || '').trim(); if (!valor) { _ccRender(); return; } }
+  const { error } = await sb.from('camara_linhas').update({ [campo]: valor }).eq('id', id);
+  if (error) { showToast('Não salvou: ' + error.message, 'error'); return; }
+  const l = _CC.linhas.find(x => x.id === id); if (l) l[campo] = valor;
+  _ccRender();
+}
+
+async function _ccMover(id, dir) {
+  const i = _CC.linhas.findIndex(x => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= _CC.linhas.length) return;
+  const a = _CC.linhas[i], b = _CC.linhas[j];
+  let r;
+  if (a.secao !== b.secao) {
+    // Na divisa entre seções, a linha só muda de seção: vira a última/primeira da vizinha.
+    r = [await sb.from('camara_linhas').update({ secao: b.secao }).eq('id', a.id)];
+    if (!r[0].error) a.secao = b.secao;
+  } else {
+    const ordA = a.ordem;
+    r = await Promise.all([
+      sb.from('camara_linhas').update({ ordem: b.ordem }).eq('id', a.id),
+      sb.from('camara_linhas').update({ ordem: ordA }).eq('id', b.id),
+    ]);
+    if (!r.find(x => x.error)) { a.ordem = b.ordem; b.ordem = ordA; }
+  }
+  const err = r.find(x => x.error); if (err) { showToast('Não salvou: ' + err.error.message, 'error'); return; }
+  _CC.linhas.sort((x, y) => x.ordem - y.ordem);
+  _ccRender();
+}
+
+async function _ccAdicionar() {
+  const nome = (document.getElementById('ccNovoNome').value || '').trim();
+  const secao = document.getElementById('ccNovaSec').value;
+  if (!nome) return;
+  const daSec = _CC.linhas.filter(l => l.secao === secao);
+  const ordem = (daSec.length ? Math.max(...daSec.map(l => l.ordem)) : Math.max(0, ..._CC.linhas.map(l => l.ordem))) + 5;
+  // Abre espaço: as linhas depois dessa ordem andam 10.
+  const depois = _CC.linhas.filter(l => l.ordem >= ordem);
+  for (const l of depois) { await sb.from('camara_linhas').update({ ordem: l.ordem + 10 }).eq('id', l.id); }
+  const { error } = await sb.from('camara_linhas').insert({ lista: _CC.lista, secao, ordem, nome,
+    unidade: _CC.lista === 'hortifruti' ? 'cx' : 'un' });
+  if (error) { showToast('Não salvou: ' + error.message, 'error'); return; }
+  await _ccCarregar();
 }

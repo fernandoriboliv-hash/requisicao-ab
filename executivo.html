@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chef — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612161237">
+<link rel="stylesheet" href="style.css?v=202612201812">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612161237"></script>
+<script src="config.js?v=202612201812"></script>
 <style>
   .cat-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
   .cat-btn {
@@ -73,8 +73,8 @@
   .subgroup-head .count { font-size: 11px; color: var(--muted); font-family: 'DM Sans', sans-serif; letter-spacing: 1px; }
   /* Quantidade sempre visivel: define-se ANTES de clicar em Adicionar. */
   .item-qty-wrap { display: flex; align-items: center; gap: 6px; }
-  .qty-btn { width: 26px; height: 26px; background: rgba(255,255,255,0.08); border: none; color: var(--text); font-size: 16px; cursor: pointer; }
-  .qty-input { width: 60px; text-align: center; background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle); color: var(--text); font-family: inherit; font-size: 14px; padding: 4px; outline: none; }
+  .qty-btn { width: 26px; height: 26px; background: rgba(var(--tint),0.08); border: none; color: var(--text); font-size: 16px; cursor: pointer; }
+  .qty-input { width: 60px; text-align: center; background: rgba(var(--tint),0.06); border: 1px solid var(--border-subtle); color: var(--text); font-family: inherit; font-size: 14px; padding: 4px; outline: none; }
   .item-action {
     background: rgba(184,150,62,0.15); border: 1px solid var(--gold); color: var(--gold);
     font-family: inherit; font-size: 12px; letter-spacing: 0.5px; padding: 6px 14px;
@@ -91,7 +91,7 @@
   .item-coment { grid-column: 1 / -1; margin-top: 6px; display: none; }
   .item-row.selected .item-coment { display: block; }
   .item-coment input {
-    width: 100%; background: rgba(255,255,255,0.04);
+    width: 100%; background: rgba(var(--tint),0.04);
     border: 1px solid var(--border-subtle); color: var(--text);
     font-family: inherit; font-size: 12px; padding: 6px 10px; outline: none;
   }
@@ -129,7 +129,7 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       flex-wrap: wrap;
     }
-    .item-qty-wrap { background: rgba(255,255,255,0.04); padding: 4px; border: 1px solid var(--border-subtle); }
+    .item-qty-wrap { background: rgba(var(--tint),0.04); padding: 4px; border: 1px solid var(--border-subtle); }
     .qty-btn { width: 34px; height: 34px; font-size: 18px; }
     .qty-input {
       width: 62px !important; font-size: 15px !important;
@@ -563,7 +563,11 @@ window.addEventListener('load', async () => {
   atualizarBadgeSeguranca();
 });
 
-function isoDate(d) { return d.toISOString().split('T')[0]; }
+// Data LOCAL (18/12/2026). toISOString() devolve a data de Londres: das 21h
+// em diante 'hoje' já era amanhã e a fila marcava o pedido do dia como vencido.
+function isoDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 function escapeHtml(s) { if (s==null) return ''; return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // Abrir o registro para ver os itens — o detalhe em si vive em config.js,
