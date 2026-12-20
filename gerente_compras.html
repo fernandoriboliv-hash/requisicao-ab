@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestão de Cozinhas e Compras — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612201833">
+<link rel="stylesheet" href="style.css?v=202612201907">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612201833"></script>
+<script src="config.js?v=202612201907"></script>
 <style>
   body { display: flex; }
   /* Sem min-width:0 uma tabela larga empurrava a tela inteira para 600px no celular. */
@@ -16,6 +16,7 @@
   .pend-card {
     background: var(--panel);
     border: 1px solid var(--border-subtle);
+    box-shadow: var(--sombra);
     margin-bottom: 8px;
   }
   .pend-head {
@@ -1430,7 +1431,7 @@ function renderFaltaEstoque() {
     ${lista.map((x, i) => `<tr${x.zerou ? ' class="falta-zerou"' : ''}>
       <td class="td-titulo">${escapeHtml(x.nome)}${x.zerou
         ? ` <span class="badge" title="Saiu zero em ${x.zerou} de ${x.vezes} vez(es)"
-             style="background:var(--error-bg,#4a1f1f);color:var(--error,#E06C6C);font-size:9px">ZEROU${
+             style="background:var(--error-bg);color:var(--error);font-size:9px;font-weight:700">ZEROU${
              x.zerou < x.vezes ? ' ' + x.zerou + '/' + x.vezes : ''}</span>` : ''}</td>
       <td data-label="Categoria"><span class="cat-pill cat-${x.cat}">${CAT_LABEL_REL[x.cat] || x.cat || '—'}</span></td>
       <td class="num" data-label="Pediram">${fmtQtyRel(x.pedido)} ${escapeHtml(x.un || '')}</td>

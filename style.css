@@ -11,16 +11,16 @@
 :root {
   --gold:        #96742A;
   --gold-light:  #B8963E;
-  --dark:        #F2F3F5;
+  --dark:        #E8EFED;
   --surface:     #FFFFFF;
-  --panel:       #F8F9FA;
-  --panel2:      #ECEEF2;
+  --panel:       #F6F9F8;
+  --panel2:      #DCE8E5;
 
-  --border:        rgba(150,116,42,0.32);
-  --border-subtle: rgba(22,27,39,0.10);
+  --border:        rgba(150,116,42,0.45);
+  --border-subtle: rgba(20,70,64,0.20);
 
   --text:    #1B1F29;
-  --muted:   #5C6273;
+  --muted:   #4C5A5F;
   --muted2:  #9399A8;
 
   --green:  #2F8A5B;
@@ -31,7 +31,31 @@
   /* Triplo RGB para sobreposições: rgba(var(--tint), .04) clareia no
      escuro e escurece no claro. */
   --tint: 22,27,39;
-  --sombra: 0 1px 2px rgba(22,27,39,.06), 0 4px 14px rgba(22,27,39,.05);
+  --sombra: 0 1px 2px rgba(12,52,48,.12), 0 4px 12px rgba(12,52,48,.06);
+
+  /* Moldura (20/12/2026): no claro, menu e barra de baixo em verde-escuro
+     da família do verde-água, com o ativo em dourado. No escuro, os mesmos
+     nomes guardam as cores de antes, então nada muda lá. */
+  --moldura:          #163F3B;
+  --moldura-borda:    transparent;
+  --moldura-linha:    rgba(255,255,255,.14);
+  --moldura-texto:    #D5E6E3;
+  --moldura-suave:    #8DB8B2;
+  --moldura-rotulo:   #8DB8B2;
+  --moldura-forte:    #FFFFFF;
+  --moldura-marca:    #E0C277;
+  --moldura-ativo:    #E9CD85;
+  --moldura-ativo-bg: rgba(255,255,255,.10);
+  --moldura-hover:    rgba(255,255,255,.07);
+  --moldura-icone:    #86D2CB;
+  --moldura-clarear:  45%;
+  --cabecalho:        #DCE8E5;
+  --cabecalho-texto:  #163F3B;
+  --cabecalho-sec:    #DCE8E5;
+  --destaque:         #E3F0ED;
+  --ico-tile:         #1F6F68;
+  --item-borda:       rgba(20,70,64,0.20);
+  --error-bg:         #FBE4E2;
 
   --c-proteina:    #B23A2E;
   --c-laticinios:  #2563A8;
@@ -48,6 +72,12 @@
     --green: #4CAF7D; --orange: #E08C3E; --error: #E05252; --blue: #2563A8;
     --tint: 255,255,255; --sombra: none;
     --c-proteina: #C0392B; --c-laticinios: #2563A8; --c-hortifruti: #4A7C59; --c-diversos: #B8963E;
+    --moldura: #161B27; --moldura-borda: rgba(184,150,62,0.2); --moldura-linha: rgba(255,255,255,0.07);
+    --moldura-texto: #8A90A3; --moldura-suave: #8A90A3; --moldura-rotulo: #4A5066; --moldura-forte: #E8E4DC;
+    --moldura-marca: #B8963E; --moldura-ativo: #B8963E; --moldura-ativo-bg: rgba(184,150,62,0.08);
+    --moldura-hover: rgba(255,255,255,0.04); --moldura-icone: #4A5066; --moldura-clarear: 0%;
+    --cabecalho: transparent; --cabecalho-texto: #8A90A3; --cabecalho-sec: #1D2333;
+    --destaque: rgba(255,255,255,.035); --ico-tile: #B8963E; --item-borda: transparent; --error-bg: #4a1f1f;
     color-scheme: dark;
   }
 }
@@ -59,6 +89,12 @@
   --green: #4CAF7D; --orange: #E08C3E; --error: #E05252; --blue: #2563A8;
   --tint: 255,255,255; --sombra: none;
   --c-proteina: #C0392B; --c-laticinios: #2563A8; --c-hortifruti: #4A7C59; --c-diversos: #B8963E;
+    --moldura: #161B27; --moldura-borda: rgba(184,150,62,0.2); --moldura-linha: rgba(255,255,255,0.07);
+    --moldura-texto: #8A90A3; --moldura-suave: #8A90A3; --moldura-rotulo: #4A5066; --moldura-forte: #E8E4DC;
+    --moldura-marca: #B8963E; --moldura-ativo: #B8963E; --moldura-ativo-bg: rgba(184,150,62,0.08);
+    --moldura-hover: rgba(255,255,255,0.04); --moldura-icone: #4A5066; --moldura-clarear: 0%;
+    --cabecalho: transparent; --cabecalho-texto: #8A90A3; --cabecalho-sec: #1D2333;
+    --destaque: rgba(255,255,255,.035); --ico-tile: #B8963E; --item-borda: transparent; --error-bg: #4a1f1f;
   color-scheme: dark;
 }
 
@@ -492,9 +528,10 @@ main, .main {
   border-collapse: collapse;
 }
 .data-table th {
+  background: var(--cabecalho);
   font-size: 10px;
   letter-spacing: 1.5px;
-  color: var(--muted);
+  color: var(--cabecalho-texto);
   text-transform: uppercase;
   text-align: left;
   padding: 8px 14px;
@@ -2288,7 +2325,7 @@ body[data-processo] #execCartBtn:disabled { background: var(--muted2); color: va
 /* --- cantos e profundidade: leve, para o tema claro não ficar chapado --- */
 .btn, .input, .select, textarea.input, .qty-input, .item-action, .card-acao,
 .card, .stat-card, .modal, .aviso, .hist-card, .livre-section, .toast, .tema-sel { border-radius: 8px; }
-.card, .card-acao, .hist-card, .modal { box-shadow: var(--sombra); }
+.card, .card-acao, .hist-card, .modal, .stat-card, .cc-sec { box-shadow: var(--sombra); }
 .item-row { border-radius: 8px; }
 
 /* --- celular: campo com 16px para o iPhone não ampliar a tela ao tocar --- */
@@ -2372,7 +2409,7 @@ body[data-processo] #execCartBtn:disabled { background: var(--muted2); color: va
 .cc-tag.conf { background: rgba(150,116,42,.14); color: var(--gold); }
 .cc-lista { display: flex; flex-direction: column; gap: 16px; }
 .cc-sec { display: flex; flex-direction: column; border: 1px solid var(--border-subtle); border-radius: 10px; overflow: hidden; background: var(--surface); }
-.cc-sec-t { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border-subtle); }
+.cc-sec-t { font-size: 12px; font-weight: 600; color: var(--cabecalho-texto); padding: 8px 12px; background: var(--cabecalho-sec); border-bottom: 1px solid var(--border-subtle); }
 .cc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px;
   padding: 8px 12px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); color: var(--text);
   font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
@@ -2411,3 +2448,36 @@ body[data-processo] #execCartBtn:disabled { background: var(--muted2); color: va
 .cc-kp button:active, .cc-fr button:active { transform: scale(.97); }
 .cc-sh-acoes { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 12px; }
 .cc-sh-acoes .btn { min-height: 50px; font-size: 16px; }
+
+/* =====================================================================
+   MOLDURA (20/12/2026) — menu lateral e barra de baixo.
+   Só lê as variáveis --moldura-*: no claro vira verde-escuro com dourado,
+   no escuro continua como era.
+   ===================================================================== */
+.sidebar { background: var(--moldura); border-right: 1px solid var(--moldura-borda); }
+.sidebar .sidebar-brand { border-bottom-color: var(--moldura-linha); }
+.sidebar .sidebar-brand .name { color: var(--moldura-marca); }
+.sidebar .sidebar-brand .sub { color: var(--moldura-suave); }
+.sidebar .nav-sec { color: var(--moldura-rotulo); }
+.sidebar .nav-item, .sidebar .nav-group-head { color: var(--moldura-texto); }
+.sidebar .nav-icon, .sidebar .nav-group-head .nav-icon, .sidebar .nav-group-head .chev { color: var(--moldura-icone); }
+.sidebar .nav-item:hover, .sidebar .nav-group-head:hover { color: var(--moldura-forte); background: var(--moldura-hover); }
+.sidebar .nav-item.active,
+.sidebar .nav-group-items .nav-item.active { color: var(--moldura-ativo); background: var(--moldura-ativo-bg); border-left-color: var(--moldura-ativo); }
+.sidebar .nav-item:hover .nav-icon, .sidebar .nav-item.active .nav-icon { color: inherit; }
+.sidebar .nav-item[data-proc] .nav-icon,
+.sidebar .nav-item[data-proc]:hover,
+.sidebar .nav-item[data-proc].active { color: color-mix(in srgb, var(--proc), #fff var(--moldura-clarear)); }
+.sidebar .nav-item[data-proc].active { background: color-mix(in srgb, var(--proc) 14%, transparent); border-left-color: var(--proc); }
+.sidebar .sidebar-foot { border-top-color: var(--moldura-linha); color: var(--moldura-suave); }
+.sidebar .sidebar-foot .name { color: var(--moldura-forte); }
+.sidebar .tema-sel { border-color: var(--moldura-linha); }
+.sidebar .tema-sel button { color: var(--moldura-suave); }
+.sidebar .tema-sel button + button { border-left-color: var(--moldura-linha); }
+.sidebar .tema-sel button.on { background: var(--moldura-ativo-bg); color: var(--moldura-forte); }
+.sidebar .logout-btn { color: var(--moldura-texto); border-color: var(--moldura-linha); }
+.sidebar .logout-btn:hover { color: var(--moldura-forte); border-color: var(--moldura-ativo); }
+
+.bnav { background: var(--moldura); border-top-color: var(--moldura-borda); }
+.bnav button { color: var(--moldura-suave); }
+.bnav button.on { color: var(--moldura-ativo); }

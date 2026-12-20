@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PDV — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612201833">
+<link rel="stylesheet" href="style.css?v=202612201907">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612201833"></script>
+<script src="config.js?v=202612201907"></script>
 <style>
   /* Estilos específicos da PDV */
   .cat-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -49,7 +49,8 @@
     background: var(--panel);
     padding: 10px 14px;
     margin-bottom: 2px;
-    border: 1px solid transparent;
+    border: 1px solid var(--item-borda);
+    box-shadow: var(--sombra);
     transition: border-color 0.15s, background 0.15s;
   }
   /* As quatro colunas acima sao da linha do CATALOGO, que tem cinco filhos:
@@ -334,16 +335,16 @@
   .bottom-nav {
     display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 210;
     max-width: 100vw;
-    background: var(--surface); border-top: 1px solid var(--border);
+    background: var(--moldura); border-top: 1px solid var(--moldura-borda);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .bottom-nav button {
     flex: 1; min-height: 58px; background: none; border: 0; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 3px; padding: 7px 2px; color: var(--muted); font: inherit; font-size: 10.5px;
+    gap: 3px; padding: 7px 2px; color: var(--moldura-suave); font: inherit; font-size: 10.5px;
   }
   .bottom-nav .bn-ico { font-size: 19px; line-height: 1; }
-  .bottom-nav button.on { color: var(--gold); }
+  .bottom-nav button.on { color: var(--moldura-ativo); }
   /* Faixa do carrinho — padrão iFood/Rappi, que a equipe já usa todo dia.
      Escondida no desktop, onde o carrinho lateral fica sempre visível. */
   .cart-strip {
