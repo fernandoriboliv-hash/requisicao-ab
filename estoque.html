@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comissaria — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612201812">
+<link rel="stylesheet" href="style.css?v=202612201833">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612201812"></script>
+<script src="config.js?v=202612201833"></script>
 <style>
   /* Lista de requisições */
   .req-card {
@@ -799,6 +799,29 @@
   #tab-fila .filters-bar .select { flex: 1 1 100%; max-width: none !important; }
   #tab-fila .filters-bar > span, #tab-fila .filters-bar #f-data, #tab-fila .filters-bar #f-data + .btn { display: none; }
 }
+
+  /* Tela inicial (20/12/2026): ícones grandes, os 3 primeiros em destaque */
+  .ic-ola { font-size: 19px; font-weight: 600; color: var(--text); }
+  .ic-data { font-size: 13px; color: var(--muted); margin: 2px 0 16px; text-transform: none; }
+  .ic-data::first-letter { text-transform: uppercase; }
+  .ic-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding-bottom: 90px; }
+  .ic-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 108px; padding: 14px;
+    background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 14px; color: var(--text);
+    font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .1s; }
+  .ic-tile:hover { border-color: var(--gold); }
+  .ic-tile:active { transform: scale(.98); }
+  .ic-tile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .ic-ico { width: 30px; height: 30px; color: var(--gold); display: inline-flex; }
+  .ic-ico svg { width: 100%; height: 100%; }
+  .ic-rot { font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .ic-sub { font-size: 12px; color: var(--muted); margin-top: auto; }
+  .ic-top { min-height: 124px; background: rgba(var(--tint), .035); }
+  .ic-top .ic-ico { width: 36px; height: 36px; }
+  .ic-alerta .ic-sub { color: var(--gold); font-weight: 600; }
+  @media (max-width: 560px) {
+    .ic-grade { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ic-top:first-child { grid-column: 1 / -1; min-height: 96px; }
+  }
 </style>
 </head>
 <body>
@@ -809,8 +832,9 @@
     <div class="sub">A&amp;B · Comissaria</div>
   </div>
   <div class="sidebar-nav">
+    <div class="nav-item active" onclick="goTab('inicio',this)"><span class="nav-icon" data-ico="home"></span> Início</div>
     <div class="nav-sec">Requisições</div>
-    <div class="nav-item active" data-proc="req" onclick="goTab('fila',this)"><span class="nav-icon" data-ico="list"></span> Fila de separação</div>
+    <div class="nav-item" data-proc="req" onclick="goTab('fila',this)"><span class="nav-icon" data-ico="list"></span> Fila de separação</div>
     <div class="nav-item" onclick="goTab('saidas',this)"><span class="nav-icon" data-ico="saidas"></span> Saídas</div>
     <div class="nav-item" onclick="goTab('chegando',this)"><span class="nav-icon" data-ico="truck"></span> Pedidos chegando</div>
     <div class="nav-item" data-proc="req" onclick="goTab('manual',this)"><span class="nav-icon" data-ico="plusc"></span> Criar requisição</div>
@@ -850,10 +874,10 @@
 <!-- Barra de baixo no celular (estudo de 13/11). "Estoque" abre o checklist,
      que é a tarefa diária; o resto do estoque fica no menu "Mais". -->
 <nav class="bnav" id="bnav">
+  <button onclick="switchAba('inicio')"    data-aba="inicio" class="on"><span class="bn-ico" data-ico="home"></span>Início</button>
   <button onclick="switchAba('fila')"      data-aba="fila"><span class="bn-ico" data-ico="list"></span>Fila<span class="bn-badge" id="bnBadgeFila" style="display:none"></span></button>
   <button onclick="switchAba('chegando')"  data-aba="chegando"><span class="bn-ico" data-ico="truck"></span>Chegando</button>
-  <button onclick="switchAba('saidas')"    data-aba="saidas"><span class="bn-ico" data-ico="saidas"></span>Saídas</button>
-  <button onclick="switchAba('camara')"    data-aba="camara"><span class="bn-ico" data-ico="box"></span>Contagem</button>
+  <button onclick="switchAba('camara')"    data-aba="camara"><span class="bn-ico" data-ico="clipboard"></span>Contagem</button>
   <button onclick="toggleSidebar()"        data-aba="mais"><span class="bn-ico" data-ico="mais"></span>Mais</button>
 </nav>
 
@@ -861,8 +885,8 @@
   <div class="top-bar">
     <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Abrir menu">☰</button>
     <div class="top-bar-hero">
-      <div class="top-title" id="topTitle">Fila de separação</div>
-      <div class="top-sub" id="topSub">Separar e entregar pedidos dos PDVs</div>
+      <div class="top-title" id="topTitle">Início</div>
+      <div class="top-sub" id="topSub"></div>
     </div>
   </div>
 
@@ -871,7 +895,9 @@
   <!-- ========================================================== -->
   <!-- ABA FILA — atender separação                               -->
   <!-- ========================================================== -->
-  <div class="tab-content active" id="tab-fila">
+  <div class="tab-content active" id="tab-inicio"><div id="iniRoot"></div></div>
+
+  <div class="tab-content" id="tab-fila">
 
     <div class="stats-grid">
       <div class="stat-card clicavel" onclick="irParaFila('pendentes')"><div class="stat-label">Aguardando</div><div class="stat-val orange" id="stAg">—</div><div class="stat-sub">ver as requisições</div></div>
@@ -1474,7 +1500,7 @@ const state = {
   user: null, perfil: null, pdvComissariaId: null,
   pdvs: [],
   catalogo: [],
-  abaAtual: 'fila',
+  abaAtual: 'inicio',
   // Fila
   filtro: 'pendentes',
   reqs: [], pendentes: [], fechadas: [],
@@ -1799,6 +1825,7 @@ const tabTitles = {
   manual:       ['Criar requisição', ''],
   historico:    ['Histórico', 'Requisições atendidas e compras da Comissaria'],
   compra:       ['Solicitar compra', ''],
+  inicio:       ['Início', ''],
   camara:       ['Contagem da câmara', ''],
   checklist:    ['Checklist do estoque', ''],
   niveis:       ['Níveis do estoque', ''],
@@ -1857,6 +1884,7 @@ function goTab(aba, el) {
   document.querySelectorAll('#bnav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
   if (aba === 'checklist') carregarChecklist();
   if (aba === 'camara') montarContagemCamara('#ccRoot', { gestao: false });
+  if (aba === 'inicio') { _iniCamara = null; renderInicioCom(); }
   if (aba === 'niveis') carregarNiveis();
   if (aba === 'divergencias') carregarDivergencias();
   if (aba === 'inventario') abrirTelaInventario();
@@ -2007,6 +2035,70 @@ function atualizarStats() {
   document.getElementById('stDiv').textContent = divs;
   const bf = document.getElementById('bnBadgeFila');
   if (bf) { bf.textContent = ag + sep; bf.style.display = (ag + sep) ? '' : 'none'; }
+  if (state.abaAtual === 'inicio' || !state.abaAtual) renderInicioCom();
+}
+
+// =====================================================================
+// TELA INICIAL (20/12/2026)
+// =====================================================================
+// Ícones grandes na ordem do que a Comissaria mais faz no dia: separar,
+// receber o que chega, contar a câmara (3º, pedido do Fernando), depois o
+// resto. O menu lateral continua igual para quem prefere.
+const INI_COM = [
+  ['fila', 'list', 'Fila de separação'],
+  ['chegando', 'truck', 'Pedidos chegando'],
+  ['camara', 'clipboard', 'Contagem da câmara'],
+  ['saidas', 'saidas', 'Saídas'],
+  ['manual', 'plusc', 'Criar requisição'],
+  ['compra', 'cart', 'Solicitar compra'],
+  ['checklist', 'check', 'Checklist do estoque'],
+  ['niveis', 'box', 'Níveis do estoque'],
+  ['divergencias', 'alert', 'Divergências'],
+  ['inventario', 'grid', 'Inventário do mês'],
+  ['fichas', 'ficha', 'Fichas técnicas'],
+  ['descartes', 'trash', 'Descartes'],
+  ['seguranca', 'thermo', 'Temperatura'],
+  ['historico', 'clock', 'Histórico'],
+  ['relatorios', 'chart', 'Relatórios'],
+];
+let _iniCamara = null;   // { feitos, total, concluida }
+
+function renderInicioCom() {
+  const raiz = document.getElementById('iniRoot');
+  if (!raiz) return;
+  const ag  = (state.pendentes || []).filter(r => r.status === 'enviado').length;
+  const sep = (state.pendentes || []).filter(r => r.status === 'separacao').length;
+  const h = new Date().getHours();
+  const nome = ((state.perfil && state.perfil.nome) || '').split(' ')[0];
+  const sub = {
+    fila: ag || sep ? [ag ? ag + ' aguardando' : '', sep ? sep + ' em separação' : ''].filter(Boolean).join(' · ') : 'Nada na fila',
+    camara: !_iniCamara ? '' : _iniCamara.concluida ? 'Hoje: concluída'
+      : _iniCamara.feitos ? `Hoje: ${_iniCamara.feitos} de ${_iniCamara.total}` : 'Hoje: a contar',
+  };
+  const alerta = { fila: ag > 0, camara: _iniCamara && !_iniCamara.concluida };
+  raiz.innerHTML = `
+    <div class="ic-ola">${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nome && !/equipe/i.test(nome) ? ', ' + escapeHtml(nome) : ''}</div>
+    <div class="ic-data">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+    <div class="ic-grade">${INI_COM.map(([aba, ico, rot], i) => `
+      <button class="ic-tile ${i < 3 ? 'ic-top' : ''} ${alerta[aba] ? 'ic-alerta' : ''}" onclick="switchAba('${aba}')">
+        <span class="ic-ico" data-ico="${ico}"></span>
+        <span class="ic-rot">${rot}</span>
+        ${sub[aba] ? `<span class="ic-sub">${escapeHtml(sub[aba])}</span>` : ''}
+      </button>`).join('')}</div>`;
+  instalarIcones(raiz);
+  if (!_iniCamara) carregarIniCamara();
+}
+
+async function carregarIniCamara() {
+  const hoje = isoHoje();
+  const [lin, cont, dia] = await Promise.all([
+    sb.from('camara_linhas').select('id', { count: 'exact', head: true }).eq('lista', 'hortifruti').eq('ativo', true),
+    sb.from('camara_contagens').select('linha_id, camara_linhas!inner(lista)').eq('data', hoje).eq('camara_linhas.lista', 'hortifruti'),
+    sb.from('camara_dias').select('concluido_em').eq('data', hoje).eq('lista', 'hortifruti').maybeSingle(),
+  ]);
+  if (lin.error) return;
+  _iniCamara = { total: lin.count || 0, feitos: (cont.data || []).length, concluida: !!(dia.data && dia.data.concluido_em) };
+  if (state.abaAtual === 'inicio' || !state.abaAtual) renderInicioCom();
 }
 
 function renderFila() {
