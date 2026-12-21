@@ -32,10 +32,11 @@
      escuro e escurece no claro. */
   --tint: 22,27,39;
   --sombra: 0 1px 2px rgba(12,52,48,.12), 0 4px 12px rgba(12,52,48,.06);
+  --linha-tabela: rgba(22,27,39,.03);
 
   /* Moldura (20/12/2026): no claro, menu e barra de baixo em verde-escuro
-     da família do verde-água, com o ativo em dourado. No escuro, os mesmos
-     nomes guardam as cores de antes, então nada muda lá. */
+     da família do verde-água, com o ativo em dourado. O escuro (21/12) usa
+     a mesma moldura com conteúdo em grafite. */
   --moldura:          #163F3B;
   --moldura-borda:    transparent;
   --moldura-linha:    rgba(255,255,255,.14);
@@ -63,38 +64,40 @@
   --c-diversos:    #96742A;
   color-scheme: light;
 }
+/* Escuro "Moldura verde" (21/12/2026): par do claro. Menu e barra de baixo
+   em verde-escuro, conteudo em grafite, faixa verde no cabecalho das tabelas. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --gold: #B8963E; --gold-light: #D4AF6A;
-    --dark: #0F1117; --surface: #161B27; --panel: #1D2333; --panel2: #222A3A;
-    --border: rgba(184,150,62,0.2); --border-subtle: rgba(var(--tint),0.07);
-    --text: #E8E4DC; --muted: #8A90A3; --muted2: #4A5066;
+    --dark: #111315; --surface: #181B1E; --panel: #1E2226; --panel2: #272C31;
+    --border: rgba(184,150,62,0.2); --border-subtle: rgba(255,255,255,.10);
+    --text: #E8E4DC; --muted: #9BA1A8; --muted2: #6A7178;
     --green: #4CAF7D; --orange: #E08C3E; --error: #E05252; --blue: #2563A8;
-    --tint: 255,255,255; --sombra: none;
+    --tint: 255,255,255; --sombra: 0 4px 14px rgba(0,0,0,.35); --linha-tabela: rgba(255,255,255,.07);
     --c-proteina: #C0392B; --c-laticinios: #2563A8; --c-hortifruti: #4A7C59; --c-diversos: #B8963E;
-    --moldura: #161B27; --moldura-borda: rgba(184,150,62,0.2); --moldura-linha: rgba(255,255,255,0.07);
-    --moldura-texto: #8A90A3; --moldura-suave: #8A90A3; --moldura-rotulo: #4A5066; --moldura-forte: #E8E4DC;
-    --moldura-marca: #B8963E; --moldura-ativo: #B8963E; --moldura-ativo-bg: rgba(184,150,62,0.08);
-    --moldura-hover: rgba(255,255,255,0.04); --moldura-icone: #4A5066; --moldura-clarear: 0%;
-    --cabecalho: transparent; --cabecalho-texto: #8A90A3; --cabecalho-sec: #1D2333;
-    --destaque: rgba(255,255,255,.035); --ico-tile: #B8963E; --item-borda: transparent; --error-bg: #4a1f1f;
+    --moldura: #123733; --moldura-borda: transparent; --moldura-linha: rgba(255,255,255,.12);
+    --moldura-texto: #CFE3E0; --moldura-suave: #8DB8B2; --moldura-rotulo: #8DB8B2; --moldura-forte: #FFFFFF;
+    --moldura-marca: #E0C277; --moldura-ativo: #E9CD85; --moldura-ativo-bg: rgba(255,255,255,.10);
+    --moldura-hover: rgba(255,255,255,.07); --moldura-icone: #86D2CB; --moldura-clarear: 45%;
+    --cabecalho: #173430; --cabecalho-texto: #BFDCD8; --cabecalho-sec: #173430;
+    --destaque: rgba(108,199,191,.08); --ico-tile: #6CC7BF; --item-borda: rgba(255,255,255,.08); --error-bg: #4a1f1f;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --gold: #B8963E; --gold-light: #D4AF6A;
-  --dark: #0F1117; --surface: #161B27; --panel: #1D2333; --panel2: #222A3A;
-  --border: rgba(184,150,62,0.2); --border-subtle: rgba(var(--tint),0.07);
-  --text: #E8E4DC; --muted: #8A90A3; --muted2: #4A5066;
+  --dark: #111315; --surface: #181B1E; --panel: #1E2226; --panel2: #272C31;
+  --border: rgba(184,150,62,0.2); --border-subtle: rgba(255,255,255,.10);
+  --text: #E8E4DC; --muted: #9BA1A8; --muted2: #6A7178;
   --green: #4CAF7D; --orange: #E08C3E; --error: #E05252; --blue: #2563A8;
-  --tint: 255,255,255; --sombra: none;
+  --tint: 255,255,255; --sombra: 0 4px 14px rgba(0,0,0,.35); --linha-tabela: rgba(255,255,255,.07);
   --c-proteina: #C0392B; --c-laticinios: #2563A8; --c-hortifruti: #4A7C59; --c-diversos: #B8963E;
-    --moldura: #161B27; --moldura-borda: rgba(184,150,62,0.2); --moldura-linha: rgba(255,255,255,0.07);
-    --moldura-texto: #8A90A3; --moldura-suave: #8A90A3; --moldura-rotulo: #4A5066; --moldura-forte: #E8E4DC;
-    --moldura-marca: #B8963E; --moldura-ativo: #B8963E; --moldura-ativo-bg: rgba(184,150,62,0.08);
-    --moldura-hover: rgba(255,255,255,0.04); --moldura-icone: #4A5066; --moldura-clarear: 0%;
-    --cabecalho: transparent; --cabecalho-texto: #8A90A3; --cabecalho-sec: #1D2333;
-    --destaque: rgba(255,255,255,.035); --ico-tile: #B8963E; --item-borda: transparent; --error-bg: #4a1f1f;
+  --moldura: #123733; --moldura-borda: transparent; --moldura-linha: rgba(255,255,255,.12);
+  --moldura-texto: #CFE3E0; --moldura-suave: #8DB8B2; --moldura-rotulo: #8DB8B2; --moldura-forte: #FFFFFF;
+  --moldura-marca: #E0C277; --moldura-ativo: #E9CD85; --moldura-ativo-bg: rgba(255,255,255,.10);
+  --moldura-hover: rgba(255,255,255,.07); --moldura-icone: #86D2CB; --moldura-clarear: 45%;
+  --cabecalho: #173430; --cabecalho-texto: #BFDCD8; --cabecalho-sec: #173430;
+  --destaque: rgba(108,199,191,.08); --ico-tile: #6CC7BF; --item-borda: rgba(255,255,255,.08); --error-bg: #4a1f1f;
   color-scheme: dark;
 }
 
@@ -540,7 +543,7 @@ main, .main {
 .data-table td {
   padding: 11px 14px;
   font-size: 13px;
-  border-bottom: 1px solid rgba(var(--tint),0.03);
+  border-bottom: 1px solid var(--linha-tabela);
 }
 .data-table tr:hover td { background: rgba(var(--tint),0.02); }
 .data-table .center { text-align: center; }

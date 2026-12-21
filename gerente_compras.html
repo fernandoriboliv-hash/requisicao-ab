@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestão de Cozinhas e Compras — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612210747">
+<link rel="stylesheet" href="style.css?v=202612211020">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612210747"></script>
+<script src="config.js?v=202612211020"></script>
 <style>
   body { display: flex; }
   /* Sem min-width:0 uma tabela larga empurrava a tela inteira para 600px no celular. */
@@ -54,7 +54,23 @@
     #tab-pedido .pd-fila .pend-head .chevron { margin-left: auto; }
     #tab-pedido .pd-fila .pend-head > span:nth-child(3),
     #tab-pedido .pd-fila .pend-head > span:nth-child(4) { display: none; }
+    /* Fila vazia ou recolhida vira uma tira estreita (21/12/2026). */
+    #tab-pedido .pd-grid.fila-fechada { grid-template-columns: 56px 1fr; }
+    #tab-pedido .pd-grid.fila-fechada .pd-fila > .main { display: none; }
+    #tab-pedido .pd-grid.fila-fechada .pd-fila-tira { display: flex; }
+    #tab-pedido .pd-fila-tit { cursor: pointer; }
+    #tab-pedido .pd-fila-tit .chev { display: inline-block; }
   }
+  .pd-fila-tira { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%;
+    min-height: 260px; padding: 18px 0; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; }
+  .pd-fila-tira:hover { background: var(--destaque); }
+  .pd-fila-tira:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .pd-fila-tira .rot { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+  .pd-fila-tira .num { min-width: 24px; padding: 2px 6px; border-radius: 12px; background: var(--gold); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+  .pd-fila-tira .num:empty { display: none; }
+  .pd-fila-tira .chev, .pd-fila-tit .chev { color: var(--muted); font-size: 16px; line-height: 1; }
+  .pd-fila-tit { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: default; display: inline-flex; align-items: center; gap: 8px; text-align: left; }
+  .pd-fila-tit .chev { display: none; }
   @media (max-width: 760px) {
     .pend-head { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 12px 14px; }
     .pend-head > span:nth-child(2) { order: -1; flex: 1 1 100%; font-size: 16px !important; }
@@ -81,8 +97,9 @@
   .lista-cat-title .total { color: var(--gold); font-weight: 500; }
   .lista-item-row {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr 1fr 80px;
-    align-items: center;
+    /* Ultima coluna cabe campo + botao; com 80px fixos ela vazava e alargava a pagina no celular. */
+    grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) max-content;
+    align-items: center; overflow-wrap: anywhere;
     gap: 12px;
     padding: 8px 0;
     border-bottom: 1px solid rgba(var(--tint),0.04);
@@ -410,9 +427,12 @@
     </div>
     <div class="pd-grid" data-pd="fila">
   <section class="pd-col pd-fila" id="tab-aprovacao">
+    <button type="button" class="pd-fila-tira" onclick="pdFila(true)" title="Abrir a fila de aprovação">
+      <span class="chev">›</span><span class="num" id="pdTiraNum"></span><span class="rot">Aprovação</span>
+    </button>
     <div class="main full">
       <div class="section-title">
-        <span>Aguardando aprovação</span>
+        <button type="button" class="pd-fila-tit" onclick="pdFila(false)" title="Recolher a fila"><span class="chev">‹</span>Aguardando aprovação</button>
         <span style="display:flex;gap:10px;align-items:center">
           <select id="aprovacaoOrdem" class="input" style="max-width:190px;font-size:12px;padding:4px 8px"
                   onchange="renderAprovacao()" aria-label="Ordenar a fila">
@@ -433,8 +453,6 @@
         <span class="text-muted" style="font-size:12px">Data:</span>
         <input class="input" type="date" id="lista-data" style="max-width:160px" onchange="carregarLista()">
         <button class="btn btn-sm btn-outline" onclick="carregarLista()">Atualizar</button>
-        <button class="btn btn-sm btn-outline" onclick="exportarLista()" style="margin-left:auto">⤓ Exportar Excel</button>
-        <button class="btn btn-sm btn-primary" onclick="abrirPlanilhaPedido()">⤓ Planilha do pedido</button>
       </div>
 
       <div class="add-panel-wrap">
@@ -464,6 +482,18 @@
 
       <div id="listaOutrasDatas"></div>
       <div id="listaContainer"><div class="loading-text">Carregando...</div></div>
+      <!-- Envio à compradora no fim da lista, que é onde a conferência termina
+           (21/12/2026). Antes era um botão pequeno no alto, à direita. -->
+      <div class="pd-envio" id="listaEnvio" hidden>
+        <div class="pd-envio-info">
+          <strong id="listaEnvioTit"></strong>
+          <span id="listaEnvioSit"></span>
+        </div>
+        <div class="pd-envio-acoes">
+          <button class="btn btn-outline" onclick="exportarLista()">⤓ Exportar Excel</button>
+          <button class="btn btn-primary" onclick="abrirPlanilhaPedido()">⤓ Gerar planilha do pedido</button>
+        </div>
+      </div>
     </div>
   </section>
     </div>
@@ -1036,6 +1066,23 @@
   </div>
 </div>
 <style>
+  .pd-envio { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center;
+              justify-content: space-between; gap: 10px 16px; margin-top: 16px; padding: 14px 18px;
+              background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+              box-shadow: 0 -4px 14px rgba(var(--tint), .10); }
+  .pd-envio[hidden] { display: none; }
+  .pd-envio-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .pd-envio-info strong { font-size: 15px; }
+  .pd-envio-info span { font-size: 12px; color: var(--muted); }
+  .pd-envio-info span.ok { color: var(--green); }
+  .pd-envio-info span.pend { color: var(--orange); }
+  .pd-envio-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pd-envio-acoes .btn-primary { font-weight: 600; padding-left: 20px; padding-right: 20px; }
+  @media (max-width: 600px) {
+    .pd-envio { padding: 10px 12px; gap: 8px; }
+    .pd-envio-acoes { flex: 1 1 100%; flex-wrap: nowrap; }
+    .pd-envio-acoes .btn-primary { flex: 1; }
+  }
   .pp-campo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0;
               border-bottom: 1px solid var(--border-subtle); }
   .pp-campo .uppercase-label { min-width: 110px; margin: 0; }
@@ -1088,6 +1135,25 @@ const tabTitles = {
 function pdMostrar(qual) {
   document.querySelector('#tab-pedido .pd-grid').dataset.pd = qual;
   document.querySelectorAll('#pdAbas button').forEach(b => b.classList.toggle('on', b.dataset.pd === qual));
+}
+
+// A fila some numa tira quando esvazia; clicar na tira abre, clicar no
+// título fecha. A escolha manual vale até a fila esvaziar ou receber pedido.
+function pdFila(abrir) {
+  state.pdFilaManual = abrir ? 'aberta' : 'fechada';
+  pdAplicarFila();
+}
+function pdAplicarFila() {
+  const g = document.querySelector('#tab-pedido .pd-grid');
+  if (!g) return;
+  const n = state.aprovacao.length;
+  // Esvaziou ou chegou pedido novo: volta ao automatico.
+  if (state.pdFilaUlt !== undefined && (n === 0) !== (state.pdFilaUlt === 0)) state.pdFilaManual = null;
+  state.pdFilaUlt = n;
+  const fechada = state.pdFilaManual ? state.pdFilaManual === 'fechada' : n === 0;
+  g.classList.toggle('fila-fechada', fechada);
+  const num = document.getElementById('pdTiraNum');
+  if (num) num.textContent = n || '';
 }
 
 function toggleNavGroup(headEl) {
@@ -1584,6 +1650,7 @@ function csPeriodo(p) {
   if (p === 'ant') return { de: isoDate(new Date(h.getFullYear(), h.getMonth() - 1, 1)),
                             ate: isoDate(new Date(h.getFullYear(), h.getMonth(), 0)) };
   if (p === '30')  return { de: isoDate(new Date(Date.now() - 29 * 864e5)), ate: isoDate(h) };
+  if (p === '7' || p === '3') return { de: isoDate(new Date(h.getFullYear(), h.getMonth(), h.getDate() - (Number(p) - 1))), ate: isoDate(h) };
   return { de: isoDate(new Date(h.getFullYear(), h.getMonth(), 1)), ate: isoDate(h) };
 }
 
@@ -1603,9 +1670,10 @@ async function carregarConsumo() {
   if (!box) return;
   const cs = csEstado();
   if (!state.csCache) state.csCache = {};
-  if (!state.csCache[cs.periodo]) {
+  const per = cs.periodo;
+  if (!state.csCache[per]) {
     box.innerHTML = csCabecalho() + '<div class="loading-text">Carregando...</div>';
-    const { de, ate } = csPeriodo(cs.periodo);
+    const { de, ate } = csPeriodo(per);
     try {
       const [req, cmp] = await Promise.all([
         csPaginado(() => sb.from('requisicao_itens')
@@ -1628,23 +1696,27 @@ async function carregarConsumo() {
       });
       cmp.forEach(it => {
         const q = Number(it.quantidade_aprovada ?? it.quantidade_solicitada ?? 0);
-        if (!(q > 0)) return;
+        // Avulso da Gestao (sem cozinha) e compra para a camara: sai depois
+        // como requisicao, entao contar aqui seria contar duas vezes.
+        if (!(q > 0) || !it.solicitacoes_compra.pdvs) return;
         rows.push({ fonte: 'compra', pdv: it.solicitacoes_compra.pdvs?.nome || '—', id: it.item_id,
           nome: it.item_nome, cat: it.item_categoria, un: csUn(it.item_unidade), qtd: q });
       });
       rows.forEach(r => { r.key = (r.id || String(r.nome || '').trim().toUpperCase()) + '|' + r.un; });
-      state.csCache[cs.periodo] = rows.filter(r => !/^\s*ird\s*$/i.test(r.pdv));
+      // Guarda no periodo pedido, nao no atual: a pessoa pode ter trocado no meio.
+      state.csCache[per] = rows.filter(r => !/^\s*ird\s*$/i.test(r.pdv));
     } catch (e) {
+      if (cs.periodo !== per) return;
       box.innerHTML = csCabecalho() + `<div class="empty-text">Não foi possível carregar: ${escapeHtml(e.message || String(e))}</div>`;
       return;
     }
   }
-  renderConsumo();
+  if (cs.periodo === per) renderConsumo();
 }
 
 function csCabecalho() {
   const cs = csEstado();
-  const per = [['mes', 'Este mês'], ['ant', 'Mês passado'], ['30', '30 dias']].map(([k, t]) =>
+  const per = [['3', '3 dias'], ['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['ant', 'Mês passado']].map(([k, t]) =>
     `<button class="filter-chip${cs.periodo === k ? ' active' : ''}" onclick="csSet('periodo','${k}')">${t}</button>`).join('');
   return `<div class="section-title" style="margin-top:32px"><span>Consumo das cozinhas</span>
     <span class="cs-chips">${per}</span></div>`;
@@ -1902,6 +1974,7 @@ function renderAprovacao() {
     || a.created_at.localeCompare(b.created_at));
   document.getElementById('aprovacaoCount').textContent = `${state.aprovacao.length} pendente(s)`;
   document.getElementById('pdNumFila').textContent = state.aprovacao.length ? `(${state.aprovacao.length})` : '';
+  pdAplicarFila();
 
   const cont = document.getElementById('aprovacaoContainer');
   if (state.aprovacao.length === 0) { cont.innerHTML = '<div class="empty-text">Nada na fila — tudo em dia!</div>'; return; }
@@ -2241,6 +2314,8 @@ async function carregarLista() {
     .neq('data_competencia', data)
     .gte('data_competencia', isoDate(new Date()));
   renderOutrasDatas(outras || [], data);
+  const env = (solcs || []).map(s => s.enviada_compradora_em).filter(Boolean).sort();
+  state.listaEnvio = { data, solcs: (solcs || []).length, enviadas: env.length, ultima: env[env.length - 1] || null };
 
   const cont = document.getElementById('listaContainer');
 
@@ -2313,6 +2388,7 @@ async function carregarLista() {
   const sug = await sugestaoHortifruti(data);
   const sugHtml = htmlSugestaoHortifruti(sug, grupos.hortifruti, data);
 
+  renderEnvioLista(totalItens);
   if (totalItens === 0) {
     cont.innerHTML = sugHtml + '<div class="empty-text">Nenhum item na lista final. Aguarde solicitações serem aprovadas ou adicione itens avulsos acima.</div>';
     return;
@@ -2367,6 +2443,24 @@ async function carregarLista() {
   }
   cont.innerHTML = sugHtml + html;
   if (addPanelOpen) renderAddItens();
+}
+
+function renderEnvioLista(totalItens) {
+  const box = document.getElementById('listaEnvio');
+  if (!box) return;
+  box.hidden = !totalItens;
+  if (!totalItens) return;
+  const e = state.listaEnvio || {};
+  const d = new Date((e.data || isoDate(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + 1);
+  document.getElementById('listaEnvioTit').textContent =
+    `Pedido de ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · ${totalItens} ${totalItens === 1 ? 'item' : 'itens'}`;
+  const sit = document.getElementById('listaEnvioSit');
+  const hora = e.ultima ? new Date(e.ultima).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  if (!e.solcs) { sit.textContent = 'Só itens avulsos'; sit.className = ''; }
+  else if (!e.enviadas) { sit.textContent = 'Não enviado à compradora'; sit.className = 'pend'; }
+  else if (e.enviadas < e.solcs) {
+    sit.textContent = `Enviado às ${hora} · ${e.solcs - e.enviadas} solicitação(ões) aprovada(s) depois`; sit.className = 'pend';
+  } else { sit.textContent = `Enviado à compradora às ${hora}`; sit.className = 'ok'; }
 }
 
 function setQtdFinal(cat, key, val) {
