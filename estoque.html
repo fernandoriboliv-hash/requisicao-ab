@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comissaria — Rosewood A&B</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612210747">
+<link rel="stylesheet" href="style.css?v=202612211013">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=202612210747"></script>
+<script src="config.js?v=202612211013"></script>
 <style>
   /* Lista de requisições */
   .req-card {
@@ -71,6 +71,9 @@
     body { padding-bottom: 90px; }
     .cart-bar, .chk-save-bar { bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important; }
     .cart-fab { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+    /* Lista aberta = barra de baixo some. Ela ficava por cima do rodape
+       da lista e escondia o "Confirmar e Enviar" (21/12/2026). */
+    body.cart-aberto .bnav { display: none !important; }
   }
   .sai-lista { display: flex; flex-direction: column; gap: 8px; }
   .sai-req { border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface); padding: 12px 14px; cursor: pointer; }
@@ -1064,7 +1067,7 @@
       </div>
       <div class="field">
         <label class="field-label">Observação Geral (opcional)</label>
-        <input class="input" id="c-obs" placeholder="Ex.: reposição estoque commissary">
+        <input class="input" id="c-obs" placeholder="Ex.: reposição estoque commissary" oninput="salvarRascCompra()">
       </div>
     </div>
 
@@ -1876,6 +1879,7 @@ function goTab(aba, el) {
   const [t, s] = tabTitles[aba] || [aba, ''];
   document.getElementById('topTitle').textContent = t;
   document.getElementById('topSub').textContent = s;
+  if (aba === 'compra') restaurarRascCompra();
   atualizarManualCartBar();
   atualizarCompraCartBar();
   if (aba === 'relatorios') setupRelatorios();
@@ -2971,10 +2975,50 @@ function renderItensManual() {
 function abrirCartSidebar() {
   document.getElementById('cartSidebar').classList.add('open');
   document.getElementById('cartOverlay').classList.add('open');
+  document.body.classList.add('cart-aberto');
 }
 function fecharCartSidebar() {
   document.getElementById('cartSidebar').classList.remove('open');
   document.getElementById('cartOverlay').classList.remove('open');
+  document.body.classList.remove('cart-aberto');
+}
+
+// Rascunho da solicitacao de compra (21/12/2026). A lista vivia so na
+// memoria da pagina: recarregar, sair ou a sessao cair apagava tudo.
+// Fica no aparelho, por usuario, ate ser enviada ou esvaziada.
+const RASC_COMPRA = 'rw_rasc_compra_';
+function rascCompraChave() { return RASC_COMPRA + (state.user?.id || ''); }
+function salvarRascCompra() {
+  try {
+    const sel = state.compra.selecionados, ids = Object.keys(sel);
+    if (!ids.length) { localStorage.removeItem(rascCompraChave()); return; }
+    localStorage.setItem(rascCompraChave(), JSON.stringify({
+      em: Date.now(),
+      itens: ids.map(id => ({ id, qty: sel[id].qty })),
+      obs: document.getElementById('c-obs')?.value || '',
+    }));
+  } catch (e) {}
+}
+function restaurarRascCompra() {
+  if (Object.keys(state.compra.selecionados).length || !state.catalogo?.length) return;
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(rascCompraChave()) || 'null'); } catch (e) {}
+  if (!r || !Array.isArray(r.itens)) return;
+  if (Date.now() - (r.em || 0) > 3 * 864e5) { localStorage.removeItem(rascCompraChave()); return; }
+  let n = 0;
+  r.itens.forEach(x => {
+    const item = state.catalogo.find(i => i.id === x.id);
+    if (!item || !(Number(x.qty) > 0)) return;
+    state.compra.selecionados[x.id] = { item, qty: Number(x.qty) };
+    state.compra.qtdInputs[x.id] = Number(x.qty);
+    n++;
+  });
+  const obs = document.getElementById('c-obs');
+  if (obs && !obs.value && r.obs) obs.value = r.obs;
+  if (n) {
+    renderItensCompra();
+    showToast(n === 1 ? 'Recuperamos 1 item da sua lista de compra.' : `Recuperamos ${n} itens da sua lista de compra.`, 'info');
+  }
 }
 
 function atualizarCartSidebarComis() {
@@ -2990,6 +3034,7 @@ function atualizarCartSidebarComis() {
     remover = (id) => toggleCompra(id);
     botao = 'Confirmar e Enviar';
     actionFn = 'abrirRevisaoCompraComis';
+    salvarRascCompra();
   } else {
     document.body.classList.remove('has-cart');
     fecharCartSidebar();
